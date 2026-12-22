@@ -1,0 +1,27 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isMe(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    // One document per signed-in player, with the best rating of each level.
+    match /players/{uid} {
+      allow read, delete: if isMe(uid);
+      allow create, update: if isMe(uid)
+        && request.resource.data.keys().hasOnly(['best', 'updatedAt'])
+        && request.resource.data.best is map
+        && request.resource.data.best.size() <= 200
+        && request.resource.data.updatedAt == request.time;
+    }
+
+    // One heart per player. It can be sent once and never changed. Count them in the Firebase console.
+    match /loves/{uid} {
+      allow get, delete: if isMe(uid);
+      allow create: if isMe(uid)
+        && request.resource.data.keys().hasOnly(['sentAt'])
+        && request.resource.data.sentAt == request.time;
+    }
+  }
+}

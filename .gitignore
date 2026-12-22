@@ -1,0 +1,13 @@
+.gradle/
+.kotlin/
+build/
+local.properties
+.idea/
+*.iml
+.DS_Store
+xcuserdata/
+*.xcuserstate
+*.jks
+*.keystore
+keystore.properties
+androidApp/google-services.json
