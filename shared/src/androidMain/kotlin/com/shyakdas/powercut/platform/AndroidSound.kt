@@ -6,6 +6,7 @@ import android.media.MediaPlayer
 import android.media.SoundPool
 import com.shyakdas.powercut.core.Effect
 import com.shyakdas.powercut.core.Sound
+import com.shyakdas.powercut.core.Track
 import com.shyakdas.powercut.core.Voice
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -27,6 +28,7 @@ class AndroidSound(context: Context, scope: CoroutineScope) : Sound {
     private val pool = SoundPool.Builder().setMaxStreams(4).setAudioAttributes(gameAudio).build()
     private val effects = ConcurrentHashMap<Effect, Int>()
     private val buzzer = Buzzer(context)
+    private val music = MusicPlayer(context, scope)
 
     init {
         scope.launch(Dispatchers.IO) {
@@ -57,15 +59,23 @@ class AndroidSound(context: Context, scope: CoroutineScope) : Sound {
                     if (waiting.isActive) waiting.resume(false)
                     true
                 }
+                music.quiet = true
                 player.start()
             }
         } finally {
+            music.quiet = false
             player.release()
         }
     }
 
+    override fun music(track: Track?) =
+        if (track == null) music.loop(null) else music.loop { withContext(Dispatchers.IO) { orNull { copy(track.fileName, track.bytes()) } } }
+
     /** Call when the screen is gone for good. */
-    fun release() = pool.release()
+    fun release() {
+        music.release()
+        pool.release()
+    }
 
     /** The Android players need a real file, so each sound is copied out of the app once per launch. */
     private fun copy(name: String, bytes: ByteArray): File = File(folder, name).apply { writeBytes(bytes) }

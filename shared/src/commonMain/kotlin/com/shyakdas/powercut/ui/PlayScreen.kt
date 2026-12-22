@@ -51,6 +51,7 @@ private val Glide = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
 fun PlayScreen(state: GameState, game: Game) {
     val evening = state.evening
     val level = state.level
+    City(Power.CUT, { Mood.OK }, Modifier.fillMaxSize(), zoom = 0.8f, home = false)
     Column(
         Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp),
         verticalArrangement = Arrangement.SpaceBetween,
@@ -62,7 +63,7 @@ fun PlayScreen(state: GameState, game: Game) {
                 Label("Level ${level.number}", 14, 18, color = Colors.Soft)
             }
             Column(horizontalAlignment = Alignment.End) {
-                Label(clock(evening.turn), 20, 24, weight = FontWeight.Bold, color = Colors.Lamp)
+                Label(clock(evening.turn), 20, 24, Modifier.pop(evening.turn), FontWeight.Bold, color = Colors.Lamp)
                 Label("Light back at ${clock(level.turns)}", 14, 18, color = Colors.Soft)
             }
         }
@@ -176,7 +177,7 @@ private fun Roof() = Canvas(Modifier.fillMaxWidth().height(40.dp)) {
     at(0f, 0f, size.width, 358f) {
         drawCircle(Colors.Cream, 9f, Offset(306f, 13f))
         drawCircle(Colors.Night, 8f, Offset(310f, 10f))
-        fill("M49 4H93C96 4 98 6 98 9V27C98 30 96 32 93 32H49C46 32 44 30 44 27V9C44 6 46 4 49 4Z", Color(0xFF000000))
+        fill("M49 4H93C96 4 98 6 98 9V27C98 30 96 32 93 32H49C46 32 44 30 44 27V9C44 6 46 4 49 4Z", Color(0xFF0B0818))
         line("M46 12h50M46 20h50", Colors.Slate, 2f)
         line("M52 33v2M90 33v2", Colors.Stone, 4f)
         line("M210 34V8M198 10h24M202 17h16", Colors.Ash, 2.5f)

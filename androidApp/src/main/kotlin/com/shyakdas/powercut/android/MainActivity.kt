@@ -52,6 +52,11 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        game.resume()
+    }
+
     override fun onStop() {
         super.onStop()
         game.quiet()

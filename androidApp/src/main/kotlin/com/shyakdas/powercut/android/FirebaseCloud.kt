@@ -22,6 +22,15 @@ import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
+ * Shows the sign-in button in debug builds before Firebase is set up. A tap only moves on, and saves nothing online.
+ * Release builds use [OfflineCloud], so real players never see a button that does nothing.
+ */
+private object SoonCloud : Cloud by OfflineCloud {
+    override val canSignIn = true
+    override suspend fun signIn(): SignIn = SignIn.NotConnected
+}
+
+/**
  * players/{uid} holds the best rating of each level. loves/{uid} is one heart per player.
  * The rules for both are in firebase/firestore.rules.
  */
@@ -117,7 +126,7 @@ class FirebaseCloud private constructor(
 
         /** Without google-services.json there is no Firebase, and the game stays offline. */
         fun create(activity: Activity): Cloud {
-            if (FirebaseApp.getApps(activity).isEmpty()) return OfflineCloud
+            if (FirebaseApp.getApps(activity).isEmpty()) return if (BuildConfig.DEBUG) SoonCloud else OfflineCloud
             return FirebaseCloud(activity, webClientId(activity))
         }
 

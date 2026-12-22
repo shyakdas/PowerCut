@@ -6,6 +6,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -15,7 +17,24 @@ enum class Screen { HOME, STORY, LESSON, MAP, BRIEF, PLAY }
 /** Opens on top of a screen and goes back to it. */
 enum class Sheet { HINT, PAUSE, SAVE, SOON }
 
-enum class Lesson { TAP_ROOM, WAIT, DONE }
+/**
+ * The demo, one step at a time. The inverter gives 3, the fan needs 2 and the TV needs 3, so the player
+ * learns to tap, to wait, and to switch one thing off before the next.
+ */
+enum class Lesson(val on: Set<Room>, val tap: Room?, val voice: Voice) {
+    FAN_ON(emptySet(), Room.FAN, Voice.LESSON_1),
+    WAIT(setOf(Room.FAN), null, Voice.LESSON_2),
+    TV_ON(setOf(Room.FAN), Room.TV, Voice.LESSON_3),
+    FAN_OFF(setOf(Room.FAN), Room.FAN, Voice.LESSON_4),
+    TV_AGAIN(emptySet(), Room.TV, Voice.LESSON_5),
+    WAIT_AGAIN(setOf(Room.TV), null, Voice.LESSON_6),
+    DONE(setOf(Room.TV, Room.FAN), null, Voice.LESSON_7),
+    ;
+
+    companion object {
+        const val LIMIT = 3
+    }
+}
 
 data class GameState(
     val progress: Progress = Progress(),
@@ -29,18 +48,33 @@ data class GameState(
     /** The last 10 minutes are passing, just before the result. */
     val ending: Boolean = false,
     val verdict: Verdict? = null,
-    /** -1 is the page before the story starts. */
+    /** -1 is the title, just before the story starts. */
     val storyPage: Int = -1,
-    val lesson: Lesson = Lesson.TAP_ROOM,
+    /** Who the player said hello to, in order. */
+    val met: List<Person> = emptyList(),
+    val lesson: Lesson = Lesson.FAN_ON,
     /** The exact move, once the player asked for it. */
     val move: String? = null,
     val busy: Boolean = false,
     val signInFailed: Boolean = false,
+    /** A short line at the bottom that goes away by itself. */
+    val notice: String? = null,
     val canSignIn: Boolean = false,
     val hasAds: Boolean = false,
 ) {
     val level: Level get() = evening.level
     val isLastLevel: Boolean get() = level.number == Levels.count
+
+    /** The music that fits this moment. */
+    val track: Track?
+        get() = when {
+            progress.musicOff -> null
+            screen == Screen.STORY -> if (storyPage < Words.CUT_PAGE) Track.HOME else Track.DARK
+            screen == Screen.LESSON -> if (lesson == Lesson.DONE) Track.HOME else Track.DARK
+            screen != Screen.PLAY || verdict is Verdict.Won -> Track.HOME
+            verdict != null -> Track.DARK
+            else -> Track.PLAY
+        }
 }
 
 /** The whole game without any drawing. Call it from the main thread. */
@@ -60,21 +94,29 @@ class Game(
 
     private var ending: Job? = null
     private var voice: Job? = null
+    private var notice: Job? = null
+    private val inFront = MutableStateFlow(true)
 
     init {
         if (now.progress.signedIn) scope.launch { cloud.load()?.let { mergeFromCloud(it) } }
         if (now.progress.loveSent && !now.progress.loveDelivered) deliverLove()
+        scope.launch {
+            combine(_state, inFront) { state, front -> if (front) state.track else null }.distinctUntilChanged().collect(sound::music)
+        }
+        // The very first launch begins with the story, not with a menu.
+        if (now.progress.best.isEmpty() && !now.progress.storySeen) openStory()
     }
 
     // Getting around
 
     fun openPlay() {
-        if (now.progress.best.isEmpty()) openStory() else openMap()
+        if (now.progress.best.isEmpty()) openLesson() else openMap()
     }
 
     fun openStory() {
         halt()
-        _state.update { it.fresh(it.level.number).copy(screen = Screen.STORY, sheet = null, storyPage = -1) }
+        _state.update { it.fresh(it.level.number).copy(screen = Screen.STORY, sheet = null, storyPage = -1, met = emptyList()) }
+        tellFrom(-1)
     }
 
     fun openMap() = leaveTo(Screen.MAP)
@@ -102,6 +144,12 @@ class Game(
     /** The app went to the background. */
     fun quiet() {
         voice?.cancel()
+        inFront.value = false
+    }
+
+    /** The app is back on the screen. */
+    fun resume() {
+        inFront.value = true
     }
 
     private fun leaveTo(screen: Screen) {
@@ -121,58 +169,105 @@ class Game(
     }
 
     fun finishStory() {
-        if (now.progress.best.isEmpty()) openLesson() else openMap()
+        remember { it.copy(storySeen = true) }
+        if (now.progress.best.isEmpty()) openLesson() else openHome()
     }
 
-    private fun tellFrom(first: Int) {
+    /** Someone in the family was tapped in the story. After the last one, the light goes out. */
+    fun meet(person: Person) {
+        if (now.screen != Screen.STORY || now.storyPage != Words.MEET_PAGE) return
+        play(Effect.ON)
+        val everyone = now.met.toSet().size == Person.entries.size
+        _state.update { it.copy(met = it.met - person + person) }
+        if (!everyone && now.met.size == Person.entries.size) tellFrom(Words.CUT_PAGE, after = HELLO_TIME)
+    }
+
+    /** A room was tapped on the home screen, just for fun. */
+    fun cheer() = play(Effect.ON)
+
+    private fun tellFrom(first: Int, after: Long = 0) {
         voice?.cancel()
-        _state.update { it.copy(storyPage = first) }
+        if (after == 0L) _state.update { it.copy(storyPage = first) }
         voice = scope.launch {
+            pause(after)
             for (page in first..Words.story.lastIndex) {
                 _state.update { it.copy(storyPage = page) }
-                if (page == 1) play(Effect.CUT)
-                if (page == Words.story.lastIndex) play(Effect.LIGHT)
+                if (page < 0) {
+                    pause(TITLE_TIME)
+                    continue
+                }
+                if (page == Words.CUT_PAGE) play(Effect.CUT)
                 val spoken = !now.progress.muted && sound.speak(Voice.entries[page])
+                if (page == Words.MEET_PAGE) return@launch
                 // With no voice, leave enough time to read the line.
                 pause(if (spoken) 700 else 1500 + Words.story[page].length * 45L)
             }
         }
     }
 
-    private fun openLesson() {
+    fun openLesson() {
         halt()
-        _state.update { it.fresh(1).copy(screen = Screen.LESSON, sheet = null, lesson = Lesson.TAP_ROOM) }
+        _state.update { it.fresh(1).copy(screen = Screen.LESSON, sheet = null, lesson = Lesson.FAN_ON) }
         sayLesson()
     }
 
-    fun tapLessonRoom() {
-        if (now.lesson == Lesson.DONE) return
-        val on = now.lesson == Lesson.TAP_ROOM
-        _state.update { it.copy(lesson = if (on) Lesson.WAIT else Lesson.TAP_ROOM) }
-        play(if (on) Effect.ON else Effect.OFF)
-        sayLesson()
-    }
-
-    fun lessonNext() {
-        when (now.lesson) {
-            Lesson.TAP_ROOM -> play(Effect.NO)
-            Lesson.WAIT -> {
-                _state.update { it.copy(lesson = Lesson.DONE) }
-                play(Effect.LIGHT)
-                win(1, 3)
-                sayLesson()
+    fun tapLessonRoom(room: Room) {
+        val step = now.lesson
+        val next = when {
+            step == Lesson.DONE -> return
+            room == Room.FAN -> when (step) {
+                Lesson.FAN_ON -> Lesson.WAIT
+                Lesson.WAIT -> Lesson.FAN_ON
+                Lesson.TV_ON, Lesson.FAN_OFF -> Lesson.TV_AGAIN
+                else -> step
             }
-            Lesson.DONE -> openMap()
+            room == Room.TV -> when (step) {
+                Lesson.TV_ON -> Lesson.FAN_OFF
+                Lesson.TV_AGAIN -> Lesson.WAIT_AGAIN
+                Lesson.WAIT_AGAIN -> Lesson.TV_AGAIN
+                else -> step
+            }
+            else -> return
         }
+        when {
+            // The first try with the TV is meant to fail: that is how the limit is learned.
+            next == step || next == Lesson.FAN_OFF -> {
+                play(Effect.NO)
+                _state.update { it.copy(trips = it.trips + 1) }
+            }
+            room in next.on -> play(Effect.ON)
+            else -> play(Effect.OFF)
+        }
+        lessonStep(next)
     }
 
-    fun sayLesson() = say(
-        when (now.lesson) {
-            Lesson.TAP_ROOM -> Voice.LESSON_1
-            Lesson.WAIT -> Voice.LESSON_2
-            Lesson.DONE -> Voice.LESSON_3
-        },
-    )
+    fun lessonNext() = when (now.lesson) {
+        Lesson.WAIT -> {
+            play(Effect.TICK)
+            lessonStep(Lesson.TV_ON)
+        }
+        Lesson.WAIT_AGAIN -> {
+            play(Effect.LIGHT)
+            win(1, 3)
+            lessonStep(Lesson.DONE)
+        }
+        Lesson.DONE -> finishLesson()
+        else -> play(Effect.NO)
+    }
+
+    private fun lessonStep(step: Lesson) {
+        _state.update { it.copy(lesson = step) }
+        sayLesson()
+    }
+
+    /** After the demo comes the offer to save online, and then the menu with the Play button. */
+    fun finishLesson() {
+        val firstTime = now.progress.total <= 3 && now.canSignIn && !now.progress.signedIn
+        openHome()
+        if (firstTime) openSave()
+    }
+
+    fun sayLesson() = say(now.lesson.voice)
 
     // Playing
 
@@ -269,12 +364,7 @@ class Game(
             openSoon()
             return
         }
-        val askToSave = now.level.number >= ASK_AFTER_LEVEL && now.canSignIn && !now.progress.signedIn && !now.progress.askedToSave
         open(now.level.number + 1)
-        if (askToSave) {
-            remember { it.copy(askedToSave = true) }
-            openSave()
-        }
     }
 
     private fun win(level: Int, rating: Int) {
@@ -324,6 +414,19 @@ class Game(
                 cloud.save(now.progress.best)
             }
             _state.update { it.copy(busy = false, signInFailed = result is SignIn.Failed) }
+            if (result is SignIn.NotConnected) {
+                closeSheet()
+                notify(Words.SIGN_IN_LATER)
+            }
+        }
+    }
+
+    private fun notify(words: String) {
+        notice?.cancel()
+        _state.update { it.copy(notice = words) }
+        notice = scope.launch {
+            pause(NOTICE_TIME)
+            _state.update { it.copy(notice = null) }
         }
     }
 
@@ -357,6 +460,8 @@ class Game(
         }
     }
 
+    fun toggleMusic() = remember { it.copy(musicOff = !it.musicOff) }
+
     fun toggleVibration() {
         remember { it.copy(still = !it.still) }
         if (!now.progress.still) sound.buzz(Effect.ON)
@@ -383,7 +488,9 @@ class Game(
         )
     }
 
-    companion object {
-        const val ASK_AFTER_LEVEL = 3
+    private companion object {
+        const val TITLE_TIME = 2600L
+        const val HELLO_TIME = 1600L
+        const val NOTICE_TIME = 4500L
     }
 }

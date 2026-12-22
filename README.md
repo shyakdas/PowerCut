@@ -91,7 +91,9 @@
 ## What is inside
 
 - **10 hand-picked levels**, each with 3 bulbs to earn
-- **A voice story**, and a first level where Dadi teaches you to play
+- **A story you play**: say hello to the family, watch the city go dark, then learn the game in the same house
+- **One plot over 10 evenings**, with a secret that only the last level tells
+- **Original music** for the menu, the game and the dark
 - **Undo any turn**, as often as you like
 - **Hints** that start with a clue and can go on to the exact best move
 - **Works offline.** Signing in is optional and only backs up your levels
@@ -131,8 +133,8 @@ flowchart LR
 
 | Module | What it does |
 |---|---|
-| [`core`](core) | Pure Kotlin with no Android in it, so all 24 tests run on the JVM without a phone |
-| [`shared`](shared) | Compose Multiplatform screens, drawings, fonts, voice and sound effects |
+| [`core`](core) | Pure Kotlin with no Android in it, so all 31 tests run on the JVM without a phone |
+| [`shared`](shared) | Compose Multiplatform screens, drawings, fonts, voice, music and sound effects |
 | [`androidApp`](androidApp) | The Android app, plus online saving and the optional ads |
 | [`iosApp`](iosApp) | The Swift app that opens the shared screens |
 
@@ -165,7 +167,7 @@ Level(
 ```
 
 Change it, then run `./gradlew :core:jvmTest`. If a level cannot be won, or `best` is not really the least battery, the test tells you.
-A new level also needs its two plan counts in `LevelsTest`. The map makes room for it by itself.
+A new level also needs its two plan counts in `LevelsTest` and a story line in `Words.beats`. The map makes room for it by itself.
 
 ## Roadmap
 
@@ -179,6 +181,7 @@ A new level also needs its two plan counts in `LevelsTest`. The map makes room f
 ## Credits
 
 - Font: [Baloo 2](https://fonts.google.com/specimen/Baloo+2), under the SIL Open Font License ([copy](FONT_LICENSE.txt))
+- Music: original, made for this game in code
 - Voice: made with [Kokoro](https://github.com/hexgrad/kokoro), an open text-to-speech model
 
 Made by [shyakdas](https://shyakdas.github.io), who also made **[Gully Fielding](https://github.com/shyakdas/GullyFielding)**, night cricket for your brain.

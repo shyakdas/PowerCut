@@ -17,8 +17,12 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import com.shyakdas.powercut.core.Person
 import com.shyakdas.powercut.core.Room
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 
 private val parsed = mutableMapOf<String, Path>()
 
@@ -59,8 +63,11 @@ private val BlackHair = Color(0xFF0B0C1C)
 private val BrownHair = Color(0xFF3A1F1A)
 private val SilverHair = Color(0xFFC9CBDD)
 
-/** Everyone in the family is drawn in a 64 by 64 square. */
-fun DrawScope.drawFace(who: Person, mood: Mood) {
+/** Each person blinks at their own time. */
+fun isBlinking(who: Person, ms: Long): Boolean = (ms + 500 + who.ordinal * 1370) % (3300 + who.ordinal * 240) < 130
+
+/** Everyone in the family is drawn in a 64 by 64 square. [hop] moves only the head and shoulders. */
+fun DrawScope.drawFace(who: Person, mood: Mood, blink: Boolean = false, hop: Float = 0f) = at(0f, hop, 1f, 1f) {
     val look = looks.getValue(who)
     when (who) {
         Person.DADI -> {
@@ -92,8 +99,12 @@ fun DrawScope.drawFace(who: Person, mood: Mood) {
             BlackHair,
         )
     }
-    drawCircle(Ink, 2.6f, Offset(25f, 33f))
-    drawCircle(Ink, 2.6f, Offset(39f, 33f))
+    if (blink) {
+        line("M22.5 33.5 h5 M36.5 33.5 h5", Ink, 2f)
+    } else {
+        drawCircle(Ink, 2.6f, Offset(25f, 33f))
+        drawCircle(Ink, 2.6f, Offset(39f, 33f))
+    }
     val brows = when (mood) {
         Mood.OK -> "M22 27 h6 M36 27 h6"
         Mood.HAPPY -> "M22 27 q3 -2 6 0 M36 27 q3 -2 6 0"
@@ -117,8 +128,14 @@ fun DrawScope.drawFace(who: Person, mood: Mood) {
 }
 
 @Composable
-fun Face(who: Person, mood: Mood, size: Dp, modifier: Modifier = Modifier) =
-    Canvas(modifier.size(size)) { at(0f, 0f, this.size.width, 64f) { drawFace(who, mood) } }
+fun Face(who: Person, mood: Mood, size: Dp, modifier: Modifier = Modifier) {
+    val clock = rememberClock()
+    Canvas(modifier.size(size)) {
+        val ms = clock.longValue
+        val beat = sin((ms / (if (mood == Mood.HAPPY) 1000f else 2800f) + who.ordinal * 0.2f) * 2 * PI).toFloat()
+        at(0f, 0f, this.size.width, 64f) { drawFace(who, mood, isBlinking(who, ms), beat * if (mood == Mood.HAPPY) 1.4f else 0.6f) }
+    }
+}
 
 // The things that need power
 
@@ -127,13 +144,14 @@ private class Paint(val body: Color, val glow: Color, val mark: Color)
 private val offPaint = Paint(Colors.Ash, Colors.Stone, Colors.Dust)
 
 /** On a yellow room. */
-private val onPaint = Paint(Color(0xFF3B2A00), Color(0xFFFFF6DA), Color(0xFFE08A00))
+private val onPaint = Paint(Color(0xFF3A2A5E), Color(0xFFFFF6DA), Color(0xFFE08A00))
 
 /** Glowing by itself on a dark screen. */
 private val lampPaint = Paint(Colors.Ash, Colors.Lamp, Colors.Night)
 
-/** Drawn in a 64 by 64 square. [spin] turns the fan, in degrees. */
-private fun DrawScope.drawGadget(kind: Room, paint: Paint, spin: Float) {
+/** Drawn in a 64 by 64 square. [ms] is how long it has been on, and 0 when it is off. */
+private fun DrawScope.drawGadget(kind: Room, paint: Paint, ms: Long) {
+    fun wave(period: Float) = if (ms == 0L) 0f else sin(ms / period * 2 * PI).toFloat()
     val body = paint.body
     val glow = paint.glow
     val mark = paint.mark
@@ -143,11 +161,11 @@ private fun DrawScope.drawGadget(kind: Room, paint: Paint, spin: Float) {
             drawRoundRect(body, Offset(5f, 13f), Size(54f, 34f), CornerRadius(5f))
             drawRoundRect(glow, Offset(9f, 17f), Size(46f, 26f), CornerRadius(2f))
             drawRect(mark, Offset(29f, 19f), Size(6f, 24f))
-            drawCircle(mark, 3f, Offset(20f, 29f))
+            drawCircle(mark, 3f, Offset(32f - 14 * cos(ms / 1500f * 2 * PI).toFloat(), 29f - 6 * wave(700f)))
         }
         Room.FAN -> {
             line("M32 4 v24", body, 4f)
-            rotate(spin, Offset(32f, 34f)) {
+            rotate(ms % 900 * 360f / 900f, Offset(32f, 34f)) {
                 fill(
                     "M32 34 C22 24 8 26 4 32 C10 38 24 40 32 34 Z M32 34 C44 28 54 30 60 24 C60 36 46 44 32 34 Z " +
                         "M32 34 C28 46 34 56 40 60 C46 52 42 40 32 34 Z",
@@ -159,16 +177,19 @@ private fun DrawScope.drawGadget(kind: Room, paint: Paint, spin: Float) {
         Room.WIFI -> {
             line("M16 38 V16 M48 38 V16", body, 4f)
             drawRoundRect(body, Offset(7f, 36f), Size(50f, 18f), CornerRadius(6f))
-            for (x in listOf(18f, 28f, 38f)) drawCircle(glow, 3f, Offset(x, 45f))
-            line("M24 20 q8 -8 16 0 M28 26 q4 -4 8 0", glow, 3f)
+            listOf(18f, 28f, 38f).forEachIndexed { i, x -> drawCircle(if (ms / 260 % 3 == i.toLong() && ms > 0) mark else glow, 3f, Offset(x, 45f)) }
+            line("M28 26 q4 -4 8 0", glow, 3f)
+            if (ms / 500 % 2 == 0L) line("M24 20 q8 -8 16 0", glow, 3f)
         }
         Room.BULB -> {
             line("M32 4 v6", body, 4f)
             drawRoundRect(body, Offset(25f, 10f), Size(14f, 11f), CornerRadius(3f))
+            if (ms > 0) drawCircle(glow.copy(alpha = 0.16f + 0.07f * wave(2400f)), 27f, Offset(32f, 37f))
             fill("M32 20 C44 20 50 29 50 38 C50 48 42 56 32 56 C22 56 14 48 14 38 C14 29 20 20 32 20 Z", glow)
             line("M26 38 l4 5 l4 -5 l4 5", mark, 2.5f)
         }
         Room.FRIDGE -> {
+            if (ms > 0) line("M6 16 v${5 + (ms / 300 % 3).toInt()} M58 30 v${4 + (ms / 260 % 3).toInt()}", glow, 2.4f)
             drawRoundRect(glow, Offset(14f, 4f), Size(36f, 54f), CornerRadius(6f))
             drawRoundRect(body, Offset(14f, 4f), Size(36f, 54f), CornerRadius(6f), style = Stroke(4f))
             line("M14 24 h36 M22 12 v6 M22 31 v10 M20 60 v2 M44 60 v2", body, 4f)
@@ -178,10 +199,9 @@ private fun DrawScope.drawGadget(kind: Room, paint: Paint, spin: Float) {
 
 @Composable
 fun Gadget(kind: Room, on: Boolean, size: Dp, modifier: Modifier = Modifier, lamp: Boolean = false) {
-    val clock = if (on && kind == Room.FAN) rememberClock() else null
+    val clock = if (on) rememberClock() else null
     Canvas(modifier.size(size)) {
-        val spin = clock?.longValue?.let { it % 900 * 360f / 900f } ?: 0f
-        at(0f, 0f, this.size.width, 64f) { drawGadget(kind, if (!on) offPaint else if (lamp) lampPaint else onPaint, spin) }
+        at(0f, 0f, this.size.width, 64f) { drawGadget(kind, if (!on) offPaint else if (lamp) lampPaint else onPaint, clock?.longValue ?: 0L) }
     }
 }
 
@@ -247,3 +267,31 @@ fun Heart(size: Dp, modifier: Modifier = Modifier, color: Color = Colors.Coral, 
             line(heart, color, 2f)
         }
     }
+
+@Composable
+fun GameIcon(size: Dp, color: Color) = Icon(size, 24f) {
+    fill("M7 6 H17 C21 6 22.5 11 22.5 15 C22.5 19 19 19.5 17 16.5 L16 15 H8 L7 16.5 C5 19.5 1.5 19 1.5 15 C1.5 11 3 6 7 6 Z", color)
+    line("M8 8.5 v4 M6 10.5 h4", Colors.Lamp, 1.6f)
+    drawCircle(Colors.Lamp, 1.3f, Offset(15f, 12f))
+    drawCircle(Colors.Lamp, 1.3f, Offset(18f, 9.4f))
+}
+
+/** The inverter with its battery. [use] of [limit] lights are on, and too much turns them red. */
+@Composable
+fun InverterBox(use: Int, limit: Int, modifier: Modifier = Modifier) = Canvas(modifier.size(300.dp, 116.dp)) {
+    at(0f, 0f, size.width, 300f) {
+        val color = if (use > limit) Colors.Coral else Colors.Lamp
+        drawRoundRect(Color(0xFF0B0818), Offset(24f, 106f), Size(252f, 10f), CornerRadius(5f))
+        drawRoundRect(Colors.Stone, Offset(8f, 8f), Size(284f, 100f), CornerRadius(18f))
+        drawRoundRect(Colors.Dust, Offset(8f, 8f), Size(284f, 100f), CornerRadius(18f), style = Stroke(4f))
+        drawRoundRect(Colors.Night, Offset(26f, 24f), Size(68f, 68f), CornerRadius(12f))
+        at(40f, 36f, 44f, 16f) { fill("M9 0 L2 9h5l-1 7 8-10H9z", color) }
+        val wide = (170f - (limit - 1) * 6) / limit
+        for (step in 0 until limit) {
+            drawRoundRect(if (step < use) color else Colors.Night, Offset(108f + step * (wide + 6), 34f), Size(wide, 48f), CornerRadius(6f))
+        }
+    }
+}
+
+@Composable
+fun PlayIcon(size: Dp, color: Color) = Icon(size, 24f) { fill("M6 4 C6 2.5 7.5 1.8 8.8 2.6 L20.5 10.4 C21.7 11.2 21.7 12.8 20.5 13.6 L8.8 21.4 C7.5 22.2 6 21.5 6 20 Z", color) }

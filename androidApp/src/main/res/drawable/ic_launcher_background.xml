@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A city at night. The left half still has light, the right half is dark. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path android:fillColor="#2B2057" android:pathData="M0 0H108V108H0Z" />
+    <path android:fillColor="#372A6B" android:pathData="M54 47 m-42 0 a42 42 0 1 0 84 0 a42 42 0 1 0 -84 0 Z" />
+    <path android:fillColor="#463582" android:pathData="M54 47 m-32 0 a32 32 0 1 0 64 0 a32 32 0 1 0 -64 0 Z" />
+    <path android:fillColor="#1A1338" android:pathData="M0 108 V69 H11 V61 H25 V75 H34 V84 H46 V80 H62 V84 H74 V73 H84 V59 H98 V68 H108 V108 Z" />
+    <path android:fillColor="#F6C445" android:pathData="M3 74h3.4v4h-3.4z M3 82h3.4v4h-3.4z M14 66h3.4v4h-3.4z M19.4 66h3.4v4h-3.4z M14 74h3.4v4h-3.4z M19.4 82h3.4v4h-3.4z M14 90h3.4v4h-3.4z M28 80h3.4v4h-3.4z M3 90h3.4v4h-3.4z M28 88h3.4v4h-3.4z M38 89h3.4v4h-3.4z" />
+    <path android:fillColor="#3A2F63" android:pathData="M87 64h3.4v4h-3.4z M92.4 64h3.4v4h-3.4z M87 72h3.4v4h-3.4z M92.4 80h3.4v4h-3.4z M101 74h3.4v4h-3.4z M77 78h3.4v4h-3.4z M77 86h3.4v4h-3.4z M87 88h3.4v4h-3.4z M101 82h3.4v4h-3.4z M101 90h3.4v4h-3.4z M68 89h3.4v4h-3.4z" />
+</vector>
