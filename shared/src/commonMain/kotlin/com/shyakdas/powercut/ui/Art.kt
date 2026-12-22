@@ -56,6 +56,12 @@ private val looks = mapOf(
     Person.MAA to Look(0xFFDBA077, 0xFFC0835A, 0xFFE5533D),
     Person.DIDI to Look(0xFFD3966B, 0xFFB97B51, 0xFF37B6A5),
     Person.CHHOTU to Look(0xFFDBA077, 0xFFC0835A, 0xFFFF8A3D),
+    Person.PHUPHA to Look(0xFFD49A6E, 0xFFB97E53, 0xFFB9A26A),
+    Person.BUA to Look(0xFFDBA077, 0xFFC0835A, 0xFFC23B8E),
+    Person.MAMA to Look(0xFFC98A5E, 0xFFAF7148, 0xFF6BBF59),
+    Person.GOLU to Look(0xFFF0C09A, 0xFFDDA27A, 0xFF8FC7FF),
+    Person.BUNTY to Look(0xFFB97B51, 0xFF9E6540, 0xFF2B2057),
+    Person.PANDIT to Look(0xFFD3966B, 0xFFB97B51, 0xFFFF9A2E),
 )
 
 private val Ink = Color(0xFF1B1330)
@@ -79,7 +85,16 @@ fun DrawScope.drawFace(who: Person, mood: Mood, blink: Boolean = false, hop: Flo
             fill("M46 14 C62 12 64 32 56 46 C54 38 50 30 44 26 Z", BrownHair)
             fill("M12 36 C9 14 22 7 32 7 C43 7 55 14 52 36 Z", BrownHair)
         }
-        Person.PAPA, Person.CHHOTU -> Unit
+        Person.BUA -> {
+            drawCircle(BrownHair, 9f, Offset(32f, 7f))
+            drawCircle(Color(0xFFFFFFFF), 2.6f, Offset(25f, 4f))
+            drawCircle(Color(0xFFFFFFFF), 2.6f, Offset(32f, 1f))
+            drawCircle(Color(0xFFFFFFFF), 2.6f, Offset(39f, 4f))
+            fill("M11 42 C8 16 20 9 32 9 C44 9 56 16 53 42 Z", BrownHair)
+        }
+        Person.BUNTY -> line("M12 34 C10 4 54 4 52 34", Color(0xFFE5533D), 4f)
+        Person.PANDIT -> line("M32 14 C30 6 36 4 34 0", BlackHair, 3f)
+        Person.PAPA, Person.CHHOTU, Person.PHUPHA, Person.MAMA, Person.GOLU -> Unit
     }
     fill("M8 64 C8 53 20 51 32 51 C44 51 56 53 56 64 Z", look.cloth)
     drawRoundRect(look.shade, Offset(26f, 44f), Size(12f, 12f), CornerRadius(5f))
@@ -98,8 +113,42 @@ fun DrawScope.drawFace(who: Person, mood: Mood, blink: Boolean = false, hop: Flo
             "M13 28 L12 16 L20 17 L21 7 L30 13 L36 5 L41 13 L50 9 L48 18 L53 20 L51 28 C46 21 40 20 32 20 C24 20 18 21 13 28 Z",
             BlackHair,
         )
+        Person.PHUPHA -> {
+            fill("M13 34 C10 24 13 18 18 16 C16 22 16 28 15 34 Z", SilverHair)
+            fill("M51 34 C54 24 51 18 46 16 C48 22 48 28 49 34 Z", SilverHair)
+        }
+        Person.BUA -> {
+            fill("M13 34 C13 20 24 19 32 13 C40 19 51 20 51 34 C54 15 44 9 32 9 C20 9 10 15 13 34 Z", BrownHair)
+            drawCircle(Color(0xFFD8362A), 2.4f, Offset(32f, 23f))
+            drawCircle(Colors.Lamp, 3f, Offset(13f, 41f))
+            drawCircle(Colors.Lamp, 3f, Offset(51f, 41f))
+        }
+        Person.MAMA -> {
+            fill("M13 29 C9 10 24 3 38 5 C50 5 55 16 51 29 C49 21 45 18 38 18 C30 18 22 16 17 20 C15 23 14 26 13 29 Z", BlackHair)
+            // Sunglasses pushed up, even at night.
+            line("M16 15 h32", Color(0xFF231848), 2f)
+            drawRoundRect(Color(0xFF4F7CD6), Offset(18f, 11f), Size(12f, 8f), CornerRadius(3f))
+            drawRoundRect(Color(0xFF4F7CD6), Offset(34f, 11f), Size(12f, 8f), CornerRadius(3f))
+        }
+        Person.GOLU -> {
+            line("M32 14 C28 8 38 7 34 12", BrownHair, 2.6f)
+            drawCircle(Color(0xFFFF9A8A).copy(alpha = 0.6f), 4f, Offset(20f, 40f))
+            drawCircle(Color(0xFFFF9A8A).copy(alpha = 0.6f), 4f, Offset(44f, 40f))
+        }
+        Person.BUNTY -> {
+            fill("M14 25 C13 12 22 9 32 9 C42 9 51 12 50 25 Z", Color(0xFF7A4FD0))
+            line("M12 25 h40", Color(0xFF5B3AA8), 4f)
+            drawRoundRect(Color(0xFFE5533D), Offset(7f, 27f), Size(9f, 15f), CornerRadius(4f))
+            drawRoundRect(Color(0xFFE5533D), Offset(48f, 27f), Size(9f, 15f), CornerRadius(4f))
+            line("M22 54 Q32 63 42 54", Colors.Lamp, 2.4f)
+        }
+        Person.PANDIT -> {
+            line("M27 19 h10 M27 22.5 h10", Color(0xFFFFFFFF), 1.6f)
+            line("M32 17 v8", Color(0xFFD8362A), 2.2f)
+        }
     }
-    if (blink) {
+    val asleep = who == Person.GOLU && mood == Mood.HAPPY
+    if (blink || asleep) {
         line("M22.5 33.5 h5 M36.5 33.5 h5", Ink, 2f)
     } else {
         drawCircle(Ink, 2.6f, Offset(25f, 33f))
@@ -118,6 +167,15 @@ fun DrawScope.drawFace(who: Person, mood: Mood, blink: Boolean = false, hop: Flo
     }
     if (who == Person.PAPA) {
         fill("M22 41 C25 37 30 38 32 40 C34 38 39 37 42 41 C38 43 35 43 32 41.5 C29 43 26 43 22 41 Z", BlackHair)
+    }
+    if (who == Person.PHUPHA) {
+        fill("M18 40 C22 35 29 37 32 40 C35 37 42 35 46 40 C44 45 36 45 32 42 C28 45 20 45 18 40 Z", SilverHair)
+    }
+    if (who == Person.MAMA || who == Person.BUNTY) line("M30 49.5 h4", BlackHair, 2.4f)
+    if (who == Person.GOLU && mood == Mood.SAD) {
+        drawCircle(Ink, 5f, Offset(32f, 44f))
+        line("M21 37 v4 M43 37 v4", Color(0xFF6FB7FF), 2.6f)
+        return@at
     }
     val mouth = when (mood) {
         Mood.OK -> "M27 45.5 h10"
@@ -194,6 +252,52 @@ private fun DrawScope.drawGadget(kind: Room, paint: Paint, ms: Long) {
             drawRoundRect(body, Offset(14f, 4f), Size(36f, 54f), CornerRadius(6f), style = Stroke(4f))
             line("M14 24 h36 M22 12 v6 M22 31 v10 M20 60 v2 M44 60 v2", body, 4f)
         }
+        Room.AC -> {
+            drawRoundRect(body, Offset(4f, 10f), Size(56f, 24f), CornerRadius(6f))
+            drawRoundRect(glow, Offset(8f, 14f), Size(48f, 9f), CornerRadius(3f))
+            line("M12 29 h40", mark, 2.5f)
+            // Whole numbers only, because each new path text is kept in memory.
+            val blow = (3.4f * wave(900f)).toInt()
+            if (ms > 0) for (x in listOf(16, 32, 48)) line("M$x 40 q${-blow} 5 0 9 q$blow 4 0 8", glow, 2.6f)
+        }
+        Room.MIXER -> {
+            drawRoundRect(body, Offset(16f, 40f), Size(32f, 18f), CornerRadius(5f))
+            drawCircle(mark, 4f, Offset(32f, 49f))
+            at(wave(90f) * 0.8f, 0f, 1f, 1f) {
+                fill("M14 10 H50 L45 40 H19 Z", glow)
+                fill("M17.5 ${27 + (2.5f * wave(300f)).toInt()} H46.5 L45 40 H19 Z", mark)
+                drawRoundRect(body, Offset(12f, 5f), Size(40f, 6f), CornerRadius(3f))
+                line("M50 15 h6 v14 h-8", body, 3f)
+            }
+        }
+        Room.PHONE -> {
+            drawRoundRect(body, Offset(18f, 4f), Size(28f, 48f), CornerRadius(6f))
+            drawRoundRect(glow, Offset(21f, 9f), Size(22f, 36f), CornerRadius(2f))
+            val full = if (ms == 0L) 5f else 6f + ms / 40 % 26
+            drawRect(mark, Offset(24f, 42f - full), Size(16f, full))
+            line("M32 53 v5 h14", body, 3f)
+        }
+        Room.CRADLE -> rotate(7 * wave(2200f), Offset(32f, 10f)) {
+            line("M32 4 v6 M32 10 L12 34 M32 10 L52 34", body, 3f)
+            fill("M8 32 H56 C56 48 46 56 32 56 C18 56 8 48 8 32 Z", glow)
+            line("M8 33 h48", body, 4f)
+            fill("M34 37 C24 38 24 52 35 52 C38 52 40 51 41 49 C34 50 30 43 34 37 Z", mark)
+        }
+        Room.DJ -> {
+            drawRoundRect(body, Offset(12f, 3f), Size(40f, 58f), CornerRadius(6f))
+            val thump = 1.6f * wave(480f)
+            drawCircle(glow, 7f + thump * 0.6f, Offset(32f, 17f))
+            drawCircle(glow, 13f + thump, Offset(32f, 42f))
+            drawCircle(mark, 5f + thump, Offset(32f, 42f))
+            if (ms > 0) line("M6 20 q-3 8 0 16 M58 20 q3 8 0 16", glow, 2.4f)
+        }
+        Room.MIC -> {
+            line("M32 60 V34 M20 60 h24", body, 4f)
+            drawRoundRect(glow, Offset(23f, 5f), Size(18f, 30f), CornerRadius(9f))
+            line("M25 16 h14 M25 22 h14", mark, 2f)
+            line("M17 24 C17 44 47 44 47 24", body, 3f)
+            if (ms > 0 && ms / 400 % 2 == 0L) line("M12 12 q-4 7 0 14 M52 12 q4 7 0 14", glow, 2.6f)
+        }
     }
 }
 
@@ -217,6 +321,9 @@ private fun Icon(size: Dp, units: Float, draw: DrawScope.() -> Unit) =
 
 @Composable
 fun BackArrow(size: Dp) = Icon(size, 256f) { line("M160 48L80 128L160 208", Colors.Chalk, 24f) }
+
+@Composable
+fun NextArrow(size: Dp) = Icon(size, 256f) { line("M96 48L176 128L96 208", Colors.Chalk, 24f) }
 
 @Composable
 fun Cross(size: Dp, color: Color = Colors.Chalk) = Icon(size, 256f) { line("M56 56L200 200M200 56L56 200", color, 26f) }
@@ -295,3 +402,24 @@ fun InverterBox(use: Int, limit: Int, modifier: Modifier = Modifier) = Canvas(mo
 
 @Composable
 fun PlayIcon(size: Dp, color: Color) = Icon(size, 24f) { fill("M6 4 C6 2.5 7.5 1.8 8.8 2.6 L20.5 10.4 C21.7 11.2 21.7 12.8 20.5 13.6 L8.8 21.4 C7.5 22.2 6 21.5 6 20 Z", color) }
+
+/** Marks the things that wake a baby. */
+@Composable
+fun LoudIcon(size: Dp, color: Color) = Icon(size, 24f) {
+    line("M9 18 V6 L19 4 V16", color, 2.6f)
+    drawCircle(color, 3.4f, Offset(6.5f, 18f))
+    drawCircle(color, 3.4f, Offset(16.5f, 16f))
+}
+
+/** A bag or a wedding gift, for guests at the door. */
+fun DrawScope.drawLuggage(gift: Boolean, color: Color) {
+    if (gift) {
+        drawRoundRect(color, Offset(4f, 12f), Size(56f, 36f), CornerRadius(4f))
+        line("M32 12 v36 M4 28 h56", Colors.Lamp, 5f)
+        line("M32 12 C20 0 14 10 32 12 C50 10 44 0 32 12", Colors.Lamp, 3.4f)
+    } else {
+        line("M24 14 V7 h16 v7", Colors.Night, 3.4f)
+        drawRoundRect(color, Offset(2f, 13f), Size(60f, 35f), CornerRadius(7f))
+        line("M14 14 v33 M50 14 v33", Colors.Night.copy(alpha = 0.35f), 4f)
+    }
+}

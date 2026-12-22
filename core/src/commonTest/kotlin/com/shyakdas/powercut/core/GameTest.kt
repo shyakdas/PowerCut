@@ -83,7 +83,7 @@ class GameTest {
         val game = game(FakeCloud())
         assertEquals(Screen.STORY, game.state.value.screen, "the first launch starts with the story")
         assertEquals(Words.MEET_PAGE, game.state.value.storyPage, "the story waits for the player to say hello")
-        Person.entries.forEach(game::meet)
+        Person.family.forEach(game::meet)
         assertEquals(Words.story.lastIndex, game.state.value.storyPage)
         game.storyNext()
         assertEquals(Screen.LESSON, game.state.value.screen)
@@ -95,15 +95,22 @@ class GameTest {
         assertEquals(Screen.MAP, game.state.value.screen)
         game.open(2)
         for (n in 2..Levels.count) {
+            if (n == 11 || n == 21) {
+                assertEquals(Screen.CHAPTER, game.state.value.screen, "new guests arrive before level $n")
+                assertEquals(Chapter.MEET_PAGE, game.state.value.storyPage)
+                game.state.value.chapter.guests.forEach(game::meet)
+                assertEquals(2, game.state.value.storyPage)
+                game.chapterNext()
+            }
             assertEquals(n, game.state.value.level.number)
             assertEquals(Screen.BRIEF, game.state.value.screen)
             game.playWell()
             assertEquals(3, assertIs<Verdict.Won>(game.state.value.verdict).rating)
             game.nextLevel()
-            assertEquals(if (n == 10) Sheet.SOON else null, game.state.value.sheet, "after level $n")
+            assertEquals(if (n == 30) Sheet.SOON else null, game.state.value.sheet, "after level $n")
         }
-        assertEquals(30, game.state.value.progress.total)
-        assertEquals(30, game().state.value.progress.total, "it is still there after a restart")
+        assertEquals(90, game.state.value.progress.total)
+        assertEquals(90, game().state.value.progress.total, "it is still there after a restart")
         assertEquals(Voice.entries.toList(), sound.heard.filterIsInstance<Voice>())
     }
 
@@ -334,6 +341,33 @@ class GameTest {
             assertTrue(beat.before.first in home && beat.after.first in home, "level ${level.number}: only people in the level can talk")
         }
         for (lines in listOf(Words.hello, Words.ask, Words.thanks)) assertEquals(Person.entries.toSet(), lines.keys)
+    }
+
+    @Test
+    fun guestsAreIntroducedOnlyOnce() = runTest {
+        val won = (1..10).joinToString(",") { "$it:3" }
+        val game = ready(best = won)
+        game.open(11)
+        assertEquals(Screen.CHAPTER, game.state.value.screen)
+        game.finishChapter()
+        assertEquals(Screen.BRIEF, game.state.value.screen)
+        val later = game()
+        later.open(11)
+        assertEquals(Screen.BRIEF, later.state.value.screen)
+    }
+
+    @Test
+    fun theGameWarnsBeforeGoluWakesUp() = runTest {
+        val game = ready(best = (1..12).joinToString(",") { "$it:3" })
+        disk.map["chapter_seen"] = "2"
+        val again = game()
+        again.open(13)
+        again.start()
+        repeat(4) { again.waitTenMinutes() }
+        again.tapRoom(Room.MIXER)
+        assertEquals(Words.noise(Room.MIXER), again.state.value.message)
+        assertTrue(again.state.value.warning)
+        assertEquals(Screen.HOME, game.state.value.screen)
     }
 
     @Test

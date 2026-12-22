@@ -99,7 +99,7 @@ private fun feeling(who: Person, step: Lesson?, page: Int, met: List<Person>): M
     else -> Mood.SAD
 }
 
-fun windowOf(who: Person): HomeWindow = homeWindows.first { it.who == who }
+fun windowOf(who: Person, windows: List<HomeWindow> = homeWindows): HomeWindow = windows.first { it.who == who }
 
 /** Puts things over the house that [City] draws at zoom 1, in its own numbers. [bottom] is the panel under the city. */
 @Composable
@@ -212,7 +212,7 @@ private fun StoryPanel(state: GameState, game: Game) {
 }
 
 @Composable
-private fun Caption(text: String) = Label(
+fun Caption(text: String) = Label(
     text,
     26,
     33,

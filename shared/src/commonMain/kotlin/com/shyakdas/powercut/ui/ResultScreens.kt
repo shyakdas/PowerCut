@@ -32,12 +32,13 @@ fun WinScreen(state: GameState, game: Game) {
     val won = state.verdict as? Verdict.Won ?: return
     val level = state.level
     val beat = Words.beats[level.number - 1].after
+    val windows = windowsFor(level.rooms.map { it.person })
     Box(Modifier.fillMaxSize()) {
-        City(Power.BACK, { if (won.rating == 1) Mood.OK else Mood.HAPPY }, Modifier.fillMaxSize().padding(bottom = 236.dp))
+        City(Power.BACK, { if (won.rating == 1) Mood.OK else Mood.HAPPY }, Modifier.fillMaxSize().padding(bottom = 236.dp), windows = windows)
         Confetti(Modifier.fillMaxSize())
         InTheHouse(236.dp) {
             val said by rememberSteps(1700)
-            if (said > 0) Bubble(windowOf(beat.first), beat.second)
+            if (said > 0) Bubble(windowOf(beat.first, windows), beat.second)
         }
         Column(
             Modifier.fillMaxWidth().padding(top = 12.dp).rise(delay = 500),
@@ -69,7 +70,7 @@ fun WinScreen(state: GameState, game: Game) {
             Label(
                 when {
                     upset != null -> "${upset.sad}. Keep everyone happy for the second bulb."
-                    won.rating == 3 -> "A perfect hour, on the least battery possible."
+                    won.rating == 3 -> "A perfect evening, on the least battery possible."
                     else -> "Save ${level.battery - level.best - won.batteryLeft} more battery to earn the third bulb."
                 },
                 16,
@@ -95,7 +96,7 @@ fun LoseScreen(state: GameState, game: Game) {
         is Verdict.Won -> emptyList()
     }
     Box(Modifier.fillMaxSize()) {
-        City(Power.CUT, { Mood.SAD }, Modifier.fillMaxSize().padding(bottom = 396.dp), zoom = 0.84f)
+        City(Power.CUT, { Mood.SAD }, Modifier.fillMaxSize().padding(bottom = 396.dp), zoom = 0.84f, windows = windowsFor(state.level.rooms.map { it.person }))
         Column(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(396.dp).floodDown(Colors.Night).padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = 8.dp).rise(delay = 300),
             verticalArrangement = Arrangement.SpaceBetween,

@@ -39,6 +39,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.shyakdas.powercut.core.Chapter
 import com.shyakdas.powercut.core.Game
 import com.shyakdas.powercut.core.GameState
 import com.shyakdas.powercut.core.Levels
@@ -55,12 +56,15 @@ private val HomePanel = 164.dp
 fun HomeScreen(state: GameState, game: Game) {
     val next = state.progress.next
     val turn by rememberSteps(4200)
+    // Once the relatives came, whoever is in the next level is at the window.
+    val upNext = Levels.number(minOf(next, Levels.count))
+    val windows = if (next > Chapter.all.first().levels.last) windowsFor(upNext.rooms.map { it.person }) else homeWindows
     var helped by remember { mutableStateOf(Person.DADI) }
     var helpedAt by remember { mutableStateOf(-1) }
     Box(Modifier.fillMaxSize()) {
-        City(Power.OUT, { Mood.OK }, Modifier.fillMaxSize().padding(bottom = HomePanel), lit = setOf(helped), share = (next - 1f) / Levels.count)
+        City(Power.OUT, { Mood.OK }, Modifier.fillMaxSize().padding(bottom = HomePanel), lit = setOf(helped), share = (next - 1f) / Levels.count, windows = windows)
         InTheHouse(HomePanel) {
-            for (window in homeWindows) {
+            for (window in windows) {
                 TapWindow(window, "Give power to ${window.who.displayName}") {
                     game.cheer()
                     helped = window.who
@@ -68,11 +72,11 @@ fun HomeScreen(state: GameState, game: Game) {
                 }
             }
             if (helpedAt == turn) {
-                Bubble(windowOf(helped), Words.thanks.getValue(helped))
+                Bubble(windowOf(helped, windows), Words.thanks.getValue(helped))
             } else {
-                val waiting = Person.entries - helped
+                val waiting = windows.map { it.who } - helped
                 val who = waiting[turn % waiting.size]
-                Bubble(windowOf(who), Words.ask.getValue(who))
+                Bubble(windowOf(who, windows), Words.ask.getValue(who))
             }
         }
         Row(
@@ -110,15 +114,18 @@ fun HomeScreen(state: GameState, game: Game) {
     }
 }
 
-/** The street, played from the bottom up. Each level won lights more of the wire. */
+/** One chapter of the street, played from the bottom up. Each level won lights more of the wire. */
 @Composable
 fun MapScreen(state: GameState, game: Game) {
     val progress = state.progress
+    val latest = Chapter.of(minOf(progress.next, Levels.count))
+    var chapter by remember { mutableStateOf(latest) }
+    val first = chapter.levels.first
     BoxWithConstraints(Modifier.fillMaxSize()) {
         City(Power.OUT, { Mood.OK }, Modifier.fillMaxSize(), zoom = 0.8f, share = (progress.next - 1f) / Levels.count, home = false)
         val bottom = maxHeight.value - 142f
-        val step = (bottom - 210f) / (Levels.count - 1)
-        val stops = List(Levels.count) { Offset(if (it % 2 == 0) 110f else 280f, bottom - it * step) }
+        val step = (bottom - 210f) / (chapter.levels.count() - 1)
+        val stops = List(chapter.levels.count()) { Offset(if (it % 2 == 0) 110f else 280f, bottom - it * step) }
         Canvas(Modifier.fillMaxSize()) {
             at(0f, 0f, size.width, 390f) {
                 for (x in listOf(22f, 368f)) {
@@ -126,10 +133,10 @@ fun MapScreen(state: GameState, game: Game) {
                     drawLine(Colors.Stone, Offset(x - 16, 222f), Offset(x + 16, 222f), 6f, StrokeCap.Round)
                 }
                 drawPath(wire(stops), Colors.Stone, style = Stroke(4f, cap = StrokeCap.Round))
-                drawPath(wire(stops.take(progress.next)), Colors.Lamp, style = Stroke(4f, cap = StrokeCap.Round))
+                drawPath(wire(stops.take((progress.next - first + 1).coerceAtLeast(0))), Colors.Lamp, style = Stroke(4f, cap = StrokeCap.Round))
             }
         }
-        stops.forEachIndexed { i, stop -> LevelStop(i + 1, state, game, Modifier.offset((stop.x - 44).dp, (stop.y - 28).dp)) }
+        stops.forEachIndexed { i, stop -> LevelStop(first + i, state, game, Modifier.offset((stop.x - 44).dp, (stop.y - 28).dp)) }
         Column(
             Modifier.fillMaxSize().padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 12.dp),
             verticalArrangement = Arrangement.SpaceBetween,
@@ -152,17 +159,7 @@ fun MapScreen(state: GameState, game: Game) {
                         Label("${progress.total} of ${Levels.count * 3}", 18, 28, weight = FontWeight.SemiBold)
                     }
                 }
-                Row(
-                    Modifier.fillMaxWidth().height(76.dp).clip(RoundedCornerShape(24.dp)).background(Colors.Card)
-                        .clickable(role = Role.Button, onClick = game::openSoon).padding(horizontal = 24.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Label("Level ${Levels.count + 1} and up", 20, 26, weight = FontWeight.Bold)
-                        Label(if (progress.loveSent) "Coming soon. Love sent" else "Coming soon. Send love", 16, 24, color = Colors.Soft)
-                    }
-                    Heart(34.dp, filled = progress.loveSent)
-                }
+                ChapterBar(chapter, latest, progress.next, { chapter = it }, game::openSoon)
             }
             if (progress.next > Levels.count) {
                 TextButton("What comes next", game::openSoon, Modifier.fillMaxWidth())
@@ -170,6 +167,32 @@ fun MapScreen(state: GameState, game: Game) {
                 TextButton("Play level ${progress.next}", { game.open(progress.next) }, Modifier.fillMaxWidth())
             }
         }
+    }
+}
+
+/** Turns the pages of the map. After the last chapter comes the heart. */
+@Composable
+private fun ChapterBar(chapter: Chapter, latest: Chapter, next: Int, show: (Chapter) -> Unit, openSoon: () -> Unit) = Row(
+    Modifier.fillMaxWidth().height(76.dp).clip(RoundedCornerShape(24.dp)).background(Colors.Card).padding(horizontal = 12.dp),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(12.dp),
+) {
+    val chapters = Chapter.all
+    val at = chapters.indexOf(chapter)
+    if (at > 0) IconButton("Chapter before", { show(chapters[at - 1]) }, 44.dp) { BackArrow(20.dp) }
+    Column(Modifier.weight(1f).padding(start = if (at > 0) 0.dp else 12.dp)) {
+        Label(chapter.title, 20, 26, weight = FontWeight.Bold, maxLines = 1)
+        val line = when {
+            chapter.number > latest.number -> "Win level ${chapter.levels.first - 1} to open it"
+            next > chapter.levels.last -> "Chapter ${chapter.number}, finished"
+            else -> "Chapter ${chapter.number} of ${chapters.size}"
+        }
+        Label(line, 16, 24, color = Colors.Soft, maxLines = 1)
+    }
+    if (chapter == chapters.last()) {
+        IconButton("Coming soon, send love", openSoon, 44.dp) { Heart(24.dp) }
+    } else {
+        IconButton("Next chapter", { show(chapters[at + 1]) }, 44.dp) { NextArrow(20.dp) }
     }
 }
 
@@ -367,7 +390,7 @@ fun SoonScreen(state: GameState, game: Game) {
                         when {
                             state.progress.loveDelivered -> "Thank you! Your love reached us, and it helps us make the next chapter."
                             sent -> "Thank you! We will get your love as soon as your phone is online."
-                            else -> "Next is Wedding week, with guests, a mixer and not enough power. Do you like the game?"
+                            else -> "Next is Diwali, when every light in the city wants to be on. Do you like the game?"
                         },
                         18,
                         28,

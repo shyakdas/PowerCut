@@ -208,9 +208,12 @@ private fun RoomButton(room: Room, evening: Evening, art: Dp, modifier: Modifier
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Gadget(room, on, art, if (on) Modifier.pop() else Modifier)
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Bolt(16.dp, ink)
-                Label("${room.cost}", 18, 22, weight = FontWeight.Bold, color = ink)
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Bolt(16.dp, ink)
+                    Label("${room.cost}", 18, 22, weight = FontWeight.Bold, color = ink)
+                }
+                if (room.noisy && Room.CRADLE in level.rooms) LoudIcon(20.dp, ink)
             }
             Face(room.person, face, art, Modifier.sulk(upset))
         }
@@ -218,7 +221,7 @@ private fun RoomButton(room: Room, evening: Evening, art: Dp, modifier: Modifier
             Label(room.title, 16, 19, weight = FontWeight.Bold, color = ink, maxLines = 1)
             Label(need, 14, 17, color = if (on) Color(0xFF3B2A00) else Colors.Soft, maxLines = 1)
         }
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (level.turns > 6) 3.dp else 5.dp)) {
             for (turn in 0 until level.turns) Pip(turn, room, evening, on)
             Spacer(Modifier.weight(1f))
             if (status.isNotEmpty()) Label(status, 14, 14, weight = FontWeight.SemiBold, color = ink)
@@ -230,15 +233,16 @@ private fun RoomButton(room: Room, evening: Evening, art: Dp, modifier: Modifier
 @Composable
 private fun Pip(turn: Int, room: Room, evening: Evening, on: Boolean) {
     val need = evening.level.needs.getValue(room)
-    val wanted = need is Need.Window && turn in need.turns
+    val wanted = (need is Need.Window && turn in need.turns) || (need is Need.Nap && turn in need.turns)
     val past = turn < evening.turn
     val ran = past && room in evening.history[turn]
-    val missed = past && wanted && !ran
+    val woken = past && need is Need.Nap && wanted && evening.history[turn].any(Room::noisy)
+    val missed = woken || (past && wanted && !ran)
     val edge = when {
         missed -> if (on) Color(0xFFA32100) else Colors.CoralText
         ran || (wanted && !past) -> if (on) Color(0xFF5A3D00) else Colors.Lamp
         else -> if (on) Color(0xFF8A6418) else Colors.Ash
     }
     val shape = RoundedCornerShape(if (missed) 1.dp else 6.dp)
-    Box(Modifier.size(12.dp).background(if (ran || missed) edge else Color.Transparent, shape).border(2.dp, edge, shape))
+    Box(Modifier.size(if (evening.level.turns > 6) 10.dp else 12.dp).background(if (ran || missed) edge else Color.Transparent, shape).border(2.dp, edge, shape))
 }

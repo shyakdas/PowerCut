@@ -59,6 +59,17 @@
 | **Maa** | 1 | Light while she cooks |
 | **Chhotu** | 4 | A cold freezer for a few turns |
 
+**Then the guests come, and guests never forgive**
+
+| | Uses | Wants |
+|---|---|---|
+| **Phupha ji** | 5 | The AC, without a break |
+| **Bua ji** | 3 | Her mixer, which is loud |
+| **Mama ji** | 1 | A charged phone, without a break |
+| **Golu** | 1 | His cradle, and no noise at nap time |
+| **DJ Bunty** | 4 | Speakers, without a break, and very loud |
+| **Pandit ji** | 1 | His mic at the right moment |
+
 </td>
 </tr>
 </table>
@@ -78,7 +89,7 @@
 </tr>
 <tr>
 <td width="33%"><img src="docs/images/5_angry.png" alt="A dark house and an angry family"></td>
-<td width="33%"><img src="docs/images/6_map.png" alt="Ten levels along a street"></td>
+<td width="33%"><img src="docs/images/6_map.png" alt="The levels of one chapter along a street"></td>
 <td width="33%"><img src="docs/images/1_home.png" alt="The home screen"></td>
 </tr>
 <tr>
@@ -90,9 +101,9 @@
 
 ## What is inside
 
-- **10 hand-picked levels**, each with 3 bulbs to earn
+- **30 levels in 3 chapters**, each with 3 bulbs to earn: the first cuts, the relatives, and wedding week
 - **A story you play**: say hello to the family, watch the city go dark, then learn the game in the same house
-- **One plot over 10 evenings**, with a secret that only the last level tells
+- **One plot for each chapter**, with a secret that only its last level tells
 - **Original music** for the menu, the game and the dark
 - **Undo any turn**, as often as you like
 - **Hints** that start with a clue and can go on to the exact best move
@@ -133,7 +144,7 @@ flowchart LR
 
 | Module | What it does |
 |---|---|
-| [`core`](core) | Pure Kotlin with no Android in it, so all 31 tests run on the JVM without a phone |
+| [`core`](core) | Pure Kotlin with no Android in it, so all 38 tests run on the JVM without a phone |
 | [`shared`](shared) | Compose Multiplatform screens, drawings, fonts, voice, music and sound effects |
 | [`androidApp`](androidApp) | The Android app, plus online saving and the optional ads |
 | [`iosApp`](iosApp) | The Swift app that opens the shared screens |
@@ -141,8 +152,8 @@ flowchart LR
 **Three ideas worth a look**
 
 - **A planner that knows the best evening.** [`Planner.kt`](core/src/commonMain/kotlin/com/shyakdas/powercut/core/Planner.kt) finds the cheapest plan from any point in the game. The hint uses it, and it knows when it is already too late.
-- **Levels that prove themselves.** The tests solve all 10 levels and check that three bulbs can really be earned.
-- **A whole game in one test.** [`GameTest.kt`](core/src/commonTest/kotlin/com/shyakdas/powercut/core/GameTest.kt) plays from the first launch to the end of level 10.
+- **Levels that prove themselves.** The tests solve all 30 levels and check that three bulbs can really be earned.
+- **A whole game in one test.** [`GameTest.kt`](core/src/commonTest/kotlin/com/shyakdas/powercut/core/GameTest.kt) plays from the first launch to the end of level 30.
 
 ## Make your own level
 
@@ -171,9 +182,10 @@ A new level also needs its two plan counts in `LevelsTest` and a story line in `
 
 ## Roadmap
 
-- [x] 10 levels, story, hints and saved progress
+- [x] 30 levels, story, hints and saved progress
 - [ ] Test on real phones and release on Google Play
-- [ ] Wedding week, a new chapter with guests and a mixer
+- [x] The relatives and Wedding week, two chapters with guests
+- [ ] A Diwali chapter
 - [ ] A daily puzzle
 - [ ] Online saving on iOS
 - [ ] Hindi and Bengali
