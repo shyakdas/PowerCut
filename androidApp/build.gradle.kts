@@ -20,7 +20,12 @@ fun setting(name: String): String = providers.gradleProperty(name).get()
 
 android {
     namespace = "com.shyakdas.powercut.android"
-    compileSdk = libs.versions.android.compileSdk.get().toInt()
+    // AndroidX Compose 1.13 needs Android API 37.1 to compile.
+    compileSdk {
+        version = release(libs.versions.android.compileSdk.get().toInt()) {
+            minorApiLevel = libs.versions.android.compileSdkMinor.get().toInt()
+        }
+    }
 
     defaultConfig {
         applicationId = "com.shyakdas.powercut"
