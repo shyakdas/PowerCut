@@ -11,8 +11,9 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** LESSON is level 1, played with a voice guide. BRIEF shows who wants what before a level starts. */
-enum class Screen { HOME, STORY, LESSON, MAP, BRIEF, PLAY }
+/** LESSON is level 1, played with a voice guide. BRIEF shows who wants what before a level starts.
+ * CHAPTER is when new guests arrive. */
+enum class Screen { HOME, STORY, LESSON, MAP, CHAPTER, BRIEF, PLAY }
 
 /** Opens on top of a screen and goes back to it. */
 enum class Sheet { HINT, PAUSE, SAVE, SOON }
@@ -53,6 +54,8 @@ data class GameState(
     /** Who the player said hello to, in order. */
     val met: List<Person> = emptyList(),
     val lesson: Lesson = Lesson.FAN_ON,
+    /** The chapter whose guests are at the door. Its page is in [storyPage]. */
+    val chapter: Chapter = Chapter.all.first(),
     /** The exact move, once the player asked for it. */
     val move: String? = null,
     val busy: Boolean = false,
@@ -175,11 +178,15 @@ class Game(
 
     /** Someone in the family was tapped in the story. After the last one, the light goes out. */
     fun meet(person: Person) {
-        if (now.screen != Screen.STORY || now.storyPage != Words.MEET_PAGE) return
+        val story = now.screen == Screen.STORY && now.storyPage == Words.MEET_PAGE
+        val door = now.screen == Screen.CHAPTER && now.storyPage == Chapter.MEET_PAGE
+        if (!story && !door) return
         play(Effect.ON)
-        val everyone = now.met.toSet().size == Person.entries.size
+        val everyone = if (story) Person.family.size else now.chapter.guests.size
+        val before = now.met.size
         _state.update { it.copy(met = it.met - person + person) }
-        if (!everyone && now.met.size == Person.entries.size) tellFrom(Words.CUT_PAGE, after = HELLO_TIME)
+        if (before == everyone || now.met.size < everyone) return
+        if (story) tellFrom(Words.CUT_PAGE, after = HELLO_TIME) else tellChapter(Chapter.MEET_PAGE + 1, after = HELLO_TIME)
     }
 
     /** A room was tapped on the home screen, just for fun. */
@@ -269,6 +276,38 @@ class Game(
 
     fun sayLesson() = say(now.lesson.voice)
 
+    // New guests
+
+    private fun openChapter(chapter: Chapter) {
+        halt()
+        _state.update { it.copy(screen = Screen.CHAPTER, sheet = null, chapter = chapter, met = emptyList()) }
+        tellChapter(0)
+    }
+
+    fun chapterNext() {
+        if (now.storyPage >= now.chapter.pages.lastIndex) finishChapter() else tellChapter(now.storyPage + 1)
+    }
+
+    fun finishChapter() {
+        val chapter = now.chapter
+        remember { it.copy(chapterSeen = maxOf(it.chapterSeen, chapter.number)) }
+        open(chapter.levels.first)
+    }
+
+    private fun tellChapter(first: Int, after: Long = 0) {
+        voice?.cancel()
+        if (after == 0L) _state.update { it.copy(storyPage = first) }
+        voice = scope.launch {
+            pause(after)
+            for (page in first..now.chapter.pages.lastIndex) {
+                _state.update { it.copy(storyPage = page) }
+                val spoken = !now.progress.muted && sound.speak(now.chapter.voices[page])
+                if (page == Chapter.MEET_PAGE) return@launch
+                pause(if (spoken) 700 else 1500 + now.chapter.pages[page].length * 45L)
+            }
+        }
+    }
+
     // Playing
 
     /** Shows who wants what. Level 1 is always the lesson. */
@@ -276,6 +315,11 @@ class Game(
         if (!now.progress.isOpen(number)) return
         if (number == 1) {
             openLesson()
+            return
+        }
+        val chapter = Chapter.of(number)
+        if (chapter.number > now.progress.chapterSeen && number !in now.progress.best) {
+            openChapter(chapter)
             return
         }
         halt()
@@ -299,7 +343,9 @@ class Game(
         }
         play(if (room in next.on) Effect.ON else Effect.OFF)
         _state.update { it.copy(evening = next) }
-        say(Words.using(next.load))
+        val napping = evening.level.needs.values.any { it is Need.Nap && evening.turn in it.turns }
+        val loud = next.on.firstOrNull(Room::noisy)
+        if (napping && loud != null) say(Words.noise(loud), warning = true) else say(Words.using(next.load))
     }
 
     fun waitTenMinutes() {

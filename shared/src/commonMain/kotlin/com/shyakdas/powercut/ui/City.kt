@@ -40,6 +40,17 @@ val homeWindows = listOf(
     HomeWindow(Person.CHHOTU, 218f, 318f),
 )
 
+/** Six people at most: Papa's wide room is split in two, and guests take the rooms of whoever is out. */
+fun windowsFor(people: List<Person>): List<HomeWindow> {
+    val guests = people.filter { it.guest }.toMutableList()
+    if (guests.isEmpty()) return homeWindows
+    val spare = guests.removeAt(0)
+    val family = Person.family.map { if (it in people || guests.isEmpty()) it else guests.removeAt(0) }
+    return (listOf(family[0], spare) + family.drop(1)).mapIndexed { i, who ->
+        HomeWindow(who, if (i % 2 == 0) 98f else 218f, listOf(132f, 224f, 318f)[i / 2])
+    }
+}
+
 private class Street(
     val sky: List<Color>, val far: Color, val near: Color, val glass: Color,
     val moon: Color, val cloud: Color, val wire: Color, val tank: Color, val wall: Color, val trim: Color, val stars: Float,
@@ -79,6 +90,7 @@ fun City(
     lit: Set<Person> = setOf(Person.DADI),
     share: Float = 0f,
     home: Boolean = true,
+    windows: List<HomeWindow> = homeWindows,
 ) {
     val street = when (power) {
         Power.EVENING -> evening
@@ -101,7 +113,7 @@ fun City(
             drawWires(street, life.longValue)
             if (home) {
                 drawHome(street, life.longValue)
-                homeWindows.forEachIndexed { i, window ->
+                windows.forEachIndexed { i, window ->
                     val shine = homeLight(power, window.who in lit, i, since.longValue)
                     val feeling = if (power == Power.OUT && window.who in lit) Mood.HAPPY else mood(window.who)
                     drawWindow(window, street, shine, feeling, power == Power.OUT, life.longValue)

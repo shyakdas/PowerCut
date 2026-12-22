@@ -39,6 +39,37 @@ class RulesTest {
     }
 
     @Test
+    fun aRowHasNoBreaks() {
+        val l = level(Room.AC to Need.InARow(2))
+        val ac = setOf(Room.AC)
+        assertFalse(Rules.isDone(l, Room.AC, listOf(ac, off, ac)))
+        assertFalse(Rules.isUpset(l, Room.AC, listOf(ac, off, ac)), "the last turn can still make two")
+        assertTrue(Rules.isUpset(l, Room.AC, listOf(ac, off, off)), "one turn is not enough for two")
+        assertTrue(Rules.isDone(l, Room.AC, listOf(ac, ac, off)))
+        assertFalse(Rules.isUpset(l, Room.AC, listOf(ac, ac, off, off)))
+    }
+
+    @Test
+    fun noiseWakesGoluOnlyDuringHisNap() {
+        val l = level(Room.CRADLE to Need.Nap(1..2), Room.MIXER to Need.AnyTurns(1))
+        val cradle = setOf(Room.CRADLE)
+        val mixer = setOf(Room.MIXER)
+        assertFalse(Rules.isUpset(l, Room.CRADLE, listOf(mixer, cradle, cradle, mixer)))
+        assertTrue(Rules.isUpset(l, Room.CRADLE, listOf(off, cradle + mixer)))
+        assertTrue(Rules.isUpset(l, Room.CRADLE, listOf(off, off)))
+    }
+
+    @Test
+    fun guestsNeverForgive() {
+        val l = level(Room.FAN to Need.NeverOffTwice, Room.PHONE to Need.Window(0..0), Room.WIFI to Need.Window(0..0), turns = 1)
+        assertEquals(Verdict.Angry(listOf(Room.PHONE)), Rules.verdict(l, listOf(setOf(Room.WIFI))))
+        assertEquals(Room.WIFI, (Rules.verdict(l, listOf(setOf(Room.PHONE))) as Verdict.Won).upset)
+    }
+
+    @Test
+    fun theClockGoesPastNine() = assertEquals(listOf("8:00", "8:50", "9:00", "9:20"), listOf(0, 5, 6, 8).map(::clock))
+
+    @Test
     fun needsReadLikeTheDesign() {
         val l = level(Room.TV to Need.Window(3..5), Room.FAN to Need.NeverOffTwice, Room.FRIDGE to Need.AnyTurns(2), turns = 6)
         assertEquals(

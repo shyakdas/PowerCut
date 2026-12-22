@@ -73,7 +73,7 @@ private fun BoxScope.Notice(text: String) = Box(
     Label(text, 17, 24, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, FontWeight.SemiBold, Colors.Night)
 }
 
-private enum class Shown { HOME, STORY, MAP, BRIEF, PLAY, WIN, LOSE, HINT, PAUSE, SAVE, SOON }
+private enum class Shown { HOME, STORY, MAP, CHAPTER, BRIEF, PLAY, WIN, LOSE, HINT, PAUSE, SAVE, SOON }
 
 private val GameState.shown: Shown
     get() = when {
@@ -84,6 +84,7 @@ private val GameState.shown: Shown
         screen == Screen.HOME -> Shown.HOME
         screen == Screen.STORY || screen == Screen.LESSON -> Shown.STORY
         screen == Screen.MAP -> Shown.MAP
+        screen == Screen.CHAPTER -> Shown.CHAPTER
         screen == Screen.BRIEF -> Shown.BRIEF
         verdict is Verdict.Won -> Shown.WIN
         verdict != null -> Shown.LOSE
@@ -100,6 +101,7 @@ private fun Showing(state: GameState, game: Game) {
         Shown.HOME -> HomeScreen(state, game)
         Shown.STORY -> StoryScreen(state, game)
         Shown.MAP -> MapScreen(state, game)
+        Shown.CHAPTER -> ChapterScreen(state, game)
         Shown.BRIEF -> BriefScreen(state, game)
         Shown.PLAY -> PlayScreen(state, game)
         Shown.WIN -> WinScreen(state, game)

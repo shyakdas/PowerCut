@@ -5,6 +5,7 @@ enum class Effect { ON, OFF, NO, TICK, UPSET, CUT, LIGHT }
 enum class Voice {
     STORY_1, STORY_2, STORY_3, STORY_4, STORY_5,
     LESSON_1, LESSON_2, LESSON_3, LESSON_4, LESSON_5, LESSON_6, LESSON_7,
+    RELATIVES_1, RELATIVES_2, RELATIVES_3, WEDDING_1, WEDDING_2, WEDDING_3,
 }
 
 /** Loops behind the game. HOME is a warm evening, PLAY keeps you moving, DARK is only the crickets. */
