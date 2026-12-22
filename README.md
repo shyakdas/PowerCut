@@ -1,73 +1,175 @@
-# Power Cut
+<p align="center">
+  <img src="docs/images/banner.png" alt="Power Cut: one inverter, five people" width="100%">
+</p>
 
-A puzzle about one small inverter and a family of five. You choose which rooms get power every 10 minutes,
-and try to keep everyone happy until the light is back.
-Kotlin Multiplatform with Compose Multiplatform. Android first, iOS from the same code.
+<p align="center">
+  <b>The light is gone. One small inverter, five people, and everyone wants something.</b><br>
+  A small, original puzzle game for Android and iOS, built with Kotlin Multiplatform.
+</p>
+
+<p align="center">
+  <img alt="Kotlin 2.4.21" src="https://img.shields.io/badge/Kotlin-2.4.21-7F52FF?style=flat-square&logo=kotlin&logoColor=white">
+  <img alt="Compose Multiplatform 1.13.0" src="https://img.shields.io/badge/Compose%20Multiplatform-1.13.0-4285F4?style=flat-square&logo=jetpackcompose&logoColor=white">
+  <img alt="Android 8.0+" src="https://img.shields.io/badge/Android-8.0%2B-3DDC84?style=flat-square&logo=android&logoColor=white">
+  <img alt="iOS 16+" src="https://img.shields.io/badge/iOS-16%2B-555555?style=flat-square&logo=apple&logoColor=white">
+  <img alt="Works offline" src="https://img.shields.io/badge/Works-offline-9A7420?style=flat-square">
+</p>
+
+<p align="center">
+  <a href="#how-to-play">How to play</a> ·
+  <a href="#screenshots">Screenshots</a> ·
+  <a href="#run-it">Run it</a> ·
+  <a href="#how-it-is-built">How it is built</a> ·
+  <a href="#make-your-own-level">Make a level</a> ·
+  <a href="#roadmap">Roadmap</a>
+</p>
+
+> [!NOTE]
+> Power Cut is being tested on Android now and is not on Google Play yet. The iOS app shares the same code but has not been tested.
+
+## How to play
+
+<table>
+<tr>
+<td width="36%"><img src="docs/images/gameplay.gif" alt="Turning rooms on and off until the light comes back"></td>
+<td valign="top">
+
+1. **See who wants what.** Papa has a match, Didi has an exam form, Chhotu has kulfi in the freezer.
+2. **Tap rooms** to give them power. The inverter can only run so much at once.
+3. **Wait 10 minutes**, then choose again, until the light is back.
+
+**Watch two numbers.** *Load* is what runs right now. *Battery* is what you have left for the evening.
+
+**Everyone is different**
+
+| | Uses | Wants |
+|---|---|---|
+| **Papa** | 3 | The TV for his match |
+| **Dadi** | 2 | Her fan, never off twice in a row |
+| **Didi** | 1 | Wi-Fi until her form is sent |
+| **Maa** | 1 | Light while she cooks |
+| **Chhotu** | 4 | A cold freezer for a few turns |
+
+</td>
+</tr>
+</table>
+
+## Screenshots
+
+<table>
+<tr>
+<td width="33%"><img src="docs/images/2_rooms.png" alt="Five rooms, some with power"></td>
+<td width="33%"><img src="docs/images/4_who_wants_what.png" alt="What each person needs and when"></td>
+<td width="33%"><img src="docs/images/3_light_back.png" alt="Light aa gayi, the whole house lit up"></td>
+</tr>
+<tr>
+<td align="center">Share the power</td>
+<td align="center">Who wants what</td>
+<td align="center">Light aa gayi!</td>
+</tr>
+<tr>
+<td width="33%"><img src="docs/images/5_angry.png" alt="A dark house and an angry family"></td>
+<td width="33%"><img src="docs/images/6_map.png" alt="Ten levels along a street"></td>
+<td width="33%"><img src="docs/images/1_home.png" alt="The home screen"></td>
+</tr>
+<tr>
+<td align="center">The house is angry</td>
+<td align="center">Your street</td>
+<td align="center">Home</td>
+</tr>
+</table>
+
+## What is inside
+
+- **10 hand-picked levels**, each with 3 bulbs to earn
+- **A voice story**, and a first level where Dadi teaches you to play
+- **Undo any turn**, as often as you like
+- **Hints** that start with a clue and can go on to the exact best move
+- **Works offline.** Signing in is optional and only backs up your levels
+- **No ad you did not ask for.** Ads only play when you choose one for a hint or to go back 20 minutes
+- **Labels for screen readers**, and it respects the phone's "remove animations" setting
 
 ## Run it
 
-- **Android:** open this folder in Android Studio, let it sync, choose `androidApp`, press Run.
-  From a terminal: `./gradlew :androidApp:installDebug`
-- **iOS:** open `iosApp/iosApp.xcodeproj` in Xcode, choose your team under Signing, press Run.
-- **Tests:** `./gradlew :core:jvmTest`
-
 You need an Android Studio that supports Android Gradle plugin 9.3, and SDK platform 37.
-All versions are in `gradle/libs.versions.toml`.
 
-The game is complete with no setup at all. Everything below is optional until release.
+```bash
+git clone https://github.com/shyakdas/PowerCut.git
+cd PowerCut
+./gradlew :androidApp:installDebug
+```
 
-## Where things are
-
-| Folder | What is inside |
+| I want to | Do this |
 |---|---|
-| `core` | Rules, the 10 levels, the solver, the game flow and all its tests. Plain Kotlin, no Android |
-| `shared` | Every screen, the drawings, fonts, voice and sound effects |
-| `androidApp` | The Android app, Firebase, Play Games and the reward ads |
-| `iosApp` | The small Swift app that opens the shared screens |
-| `firebase` | Firestore security rules |
+| Run on Android | Open the folder in Android Studio, choose `androidApp`, press Run |
+| Run on iOS | Open `iosApp/iosApp.xcodeproj` in Xcode, choose your team under Signing, press Run |
+| Run the tests | `./gradlew :core:jvmTest` |
 
-To change or add a level, edit `Levels.kt`, then run the tests. They solve every level, prove that it can be won,
-and check that `best` really is the least battery possible. A new level also needs its two plan counts in `LevelsTest`.
-The map makes room for it by itself.
+The game needs no keys and no setup. Firebase, Play Games and ads stay off until you add your own accounts.
+Those steps are in **[docs/RELEASE.md](docs/RELEASE.md)**.
 
-All text is in `Words.kt`, `Levels.kt` and the screens.
+## How it is built
 
-## Turn on Firebase ("send love" and saving)
+One Kotlin codebase draws every screen on both phones. There are no picture files in the game: the people,
+the rooms and the street are all drawn in code.
 
-1. Create a Firebase project just for this game (Gully Fielding uses the same collection names) and add an Android app with the package `com.shyakdas.powercut`.
-   Add the SHA-1 of your debug key, your upload key and the Play app signing key.
-2. Put `google-services.json` in `androidApp/`. The build notices it by itself.
-3. Authentication: turn on **Anonymous** and **Play Games**.
-4. Create a Firestore database and publish `firebase/firestore.rules`.
+```mermaid
+flowchart LR
+    core["core<br/>rules, levels, solver, game flow"] --> shared["shared<br/>screens, art, voice, sound"]
+    shared --> android["androidApp<br/>Firebase, Play Games, ads"]
+    shared --> ios["iosApp<br/>small Swift shell"]
+```
 
-Hearts are in the `loves` collection, one document per player. The number of documents is your love count.
+| Module | What it does |
+|---|---|
+| [`core`](core) | Pure Kotlin with no Android in it, so all 24 tests run on the JVM without a phone |
+| [`shared`](shared) | Compose Multiplatform screens, drawings, fonts, voice and sound effects |
+| [`androidApp`](androidApp) | The Android app, plus online saving and the optional ads |
+| [`iosApp`](iosApp) | The Swift app that opens the shared screens |
 
-## Turn on Play Games sign-in
+**Three ideas worth a look**
 
-1. Play Console > Play Games services > Configuration. Link the same Google Cloud project as Firebase.
-2. Add a **Game server** credential (the web client) and an **Android** credential.
-3. Paste the web client id and secret into the Play Games provider in Firebase Authentication.
-4. Set `powercut.playGames.projectId` in `gradle.properties` to the project id from step 1.
-5. Add yourself as a tester while it is not published.
+- **A planner that knows the best evening.** [`Planner.kt`](core/src/commonMain/kotlin/com/shyakdas/powercut/core/Planner.kt) finds the cheapest plan from any point in the game. The hint uses it, and it knows when it is already too late.
+- **Levels that prove themselves.** The tests solve all 10 levels and check that three bulbs can really be earned.
+- **A whole game in one test.** [`GameTest.kt`](core/src/commonTest/kotlin/com/shyakdas/powercut/core/GameTest.kt) plays from the first launch to the end of level 10.
 
-Until both parts are set, the "Save progress" buttons stay hidden.
+## Make your own level
 
-## Before release
+A level is a few lines in [`Levels.kt`](core/src/commonMain/kotlin/com/shyakdas/powercut/core/Levels.kt):
 
-- `applicationId` can never change after the first upload. Check that you like `com.shyakdas.powercut`.
-- **Ads:** put your AdMob ids in `gradle.properties` and set up a privacy message in AdMob.
-  With the test ids, release builds give the move hint and the rewind for free.
-- **Age group:** the game has cartoon people, one of them a child. If you choose an audience that includes under 13s in Play Console,
-  Google's Families policy applies, and the ad requests must then be marked as child-directed.
-- **Privacy policy and Data safety form:** needed once Firebase or ads are on. Also offer a way to delete saved data.
-- **Signing:** create `keystore.properties` in this folder (git ignores it) with
-  `storeFile`, `storePassword`, `keyAlias` and `keyPassword`, then run `./gradlew :androidApp:bundleRelease`.
+```kotlin
+Level(
+    id = "launch_002",
+    number = 2,
+    title = "The exam form",
+    tip = "Dadi can manage one turn without her fan, but not two.",
+    hint = "You can save battery here. Dadi needs the fan only once.",
+    turns = 3,
+    limit = 3,
+    battery = 7,
+    best = 4,
+    needs = linkedMapOf(
+        Room.FAN to Need.NeverOffTwice,
+        Room.WIFI to Need.Window(0..1),
+    ),
+)
+```
 
-## Not in this version
+Change it, then run `./gradlew :core:jvmTest`. If a level cannot be won, or `best` is not really the least battery, the test tells you.
+A new level also needs its two plan counts in `LevelsTest`. The map makes room for it by itself.
 
-- iOS has no online saving, love delivery or ads yet. It uses the offline defaults in `Services.kt`.
-- No music, no daily puzzle, and English only.
-- Levels ship inside the app. New ones come with an app update.
-- No "remove ads" purchase, because the only ads are ones the player chooses to watch.
+## Roadmap
 
-Font: Baloo 2, SIL Open Font License, see `FONT_LICENSE.txt`.
+- [x] 10 levels, story, hints and saved progress
+- [ ] Test on real phones and release on Google Play
+- [ ] Wedding week, a new chapter with guests and a mixer
+- [ ] A daily puzzle
+- [ ] Online saving on iOS
+- [ ] Hindi and Bengali
+
+## Credits
+
+- Font: [Baloo 2](https://fonts.google.com/specimen/Baloo+2), under the SIL Open Font License ([copy](FONT_LICENSE.txt))
+- Voice: made with [Kokoro](https://github.com/hexgrad/kokoro), an open text-to-speech model
+
+Made by [shyakdas](https://shyakdas.github.io), who also made **[Gully Fielding](https://github.com/shyakdas/GullyFielding)**, night cricket for your brain.
