@@ -100,7 +100,7 @@
 
 ## Run it
 
-You need an Android Studio that supports Android Gradle plugin 9.3, and SDK platform 37.
+You need an Android Studio that supports Android Gradle plugin 9.3, and SDK platform 37.1.
 
 ```bash
 git clone https://github.com/shyakdas/PowerCut.git
