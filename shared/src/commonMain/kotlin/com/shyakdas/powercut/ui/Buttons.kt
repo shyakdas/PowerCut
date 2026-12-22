@@ -23,6 +23,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -37,7 +38,7 @@ object Looks {
     val Main = ButtonLook(Colors.Lamp, Colors.LampDark, Colors.Night)
     val Quiet = ButtonLook(Colors.Stone, Colors.Card, Colors.Chalk)
     val Love = ButtonLook(Colors.Coral, Colors.CoralDark, Colors.Night)
-    val Waiting = ButtonLook(Colors.Slate, Colors.Card, Color(0xFF9B9B96))
+    val Waiting = ButtonLook(Colors.Slate, Colors.Card, Colors.Ash)
 }
 
 /** The thick game button. The face sinks into its lip when pressed. Always give it a width. */
@@ -50,6 +51,7 @@ fun ChunkyButton(
     lip: Dp = 5.dp,
     enabled: Boolean = true,
     description: String? = null,
+    shines: Boolean = false,
     content: @Composable RowScope.() -> Unit,
 ) {
     val touches = remember { MutableInteractionSource() }
@@ -69,7 +71,9 @@ fun ChunkyButton(
                 .offset(y = sink)
                 .fillMaxWidth()
                 .height(height)
-                .background(look.face, shape)
+                .clip(shape)
+                .background(look.face)
+                .then(if (shines) Modifier.shine() else Modifier)
                 .then(if (focused) Modifier.border(3.dp, Colors.Chalk, shape) else Modifier),
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
@@ -87,7 +91,8 @@ fun TextButton(
     height: Dp = 56.dp,
     size: Int = 18,
     enabled: Boolean = true,
-) = ChunkyButton(onClick, modifier, look, height, enabled = enabled) {
+    shines: Boolean = false,
+) = ChunkyButton(onClick, modifier, look, height, enabled = enabled, shines = shines) {
     Label(text, size, size + 8, weight = FontWeight.Bold, color = look.text, maxLines = 1)
 }
 

@@ -1,6 +1,7 @@
 package com.shyakdas.powercut.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -29,18 +31,23 @@ import com.shyakdas.powercut.core.clock
 fun WinScreen(state: GameState, game: Game) {
     val won = state.verdict as? Verdict.Won ?: return
     val level = state.level
-    Column(Modifier.fillMaxSize().floodUp(Colors.Cream)) {
+    val beat = Words.beats[level.number - 1].after
+    Box(Modifier.fillMaxSize()) {
+        City(Power.BACK, { if (won.rating == 1) Mood.OK else Mood.HAPPY }, Modifier.fillMaxSize().padding(bottom = 236.dp))
+        Confetti(Modifier.fillMaxSize())
+        InTheHouse(236.dp) {
+            val said by rememberSteps(1700)
+            if (said > 0) Bubble(windowOf(beat.first), beat.second)
+        }
         Column(
-            Modifier.fillMaxWidth().weight(1f).rise(delay = 700),
+            Modifier.fillMaxWidth().padding(top = 12.dp).rise(delay = 500),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
         ) {
             Label("Light aa gayi!", 48, 48, weight = FontWeight.Bold, color = Colors.Night)
             Label(if (won.rating == 1) "Almost everyone is happy" else "The whole house is happy", 18, 28, color = Colors.Night)
         }
-        House(Power.BACK, if (won.rating == 1) Mood.OK else Mood.HAPPY)
         Column(
-            Modifier.fillMaxWidth().height(236.dp).floodDown(Colors.Night).padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = 12.dp),
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(236.dp).floodDown(Colors.Night).padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = 12.dp),
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
             Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
@@ -87,10 +94,10 @@ fun LoseScreen(state: GameState, game: Game) {
         is Verdict.Angry -> verdict.upset.take(3).map { it.sad }
         is Verdict.Won -> emptyList()
     }
-    Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-        House(Power.OUT, Mood.SAD, scale = 0.84f)
+    Box(Modifier.fillMaxSize()) {
+        City(Power.CUT, { Mood.SAD }, Modifier.fillMaxSize().padding(bottom = 396.dp), zoom = 0.84f)
         Column(
-            Modifier.fillMaxWidth().weight(1f).padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = 8.dp).rise(delay = 300),
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(396.dp).floodDown(Colors.Night).padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = 8.dp).rise(delay = 300),
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

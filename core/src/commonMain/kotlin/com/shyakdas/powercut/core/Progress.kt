@@ -4,9 +4,11 @@ package com.shyakdas.powercut.core
 data class Progress(
     val best: Map<Int, Int> = emptyMap(),
     val muted: Boolean = false,
+    val musicOff: Boolean = false,
     /** Vibration is off. */
     val still: Boolean = false,
-    val askedToSave: Boolean = false,
+    /** The story and the demo start by themselves only once. */
+    val storySeen: Boolean = false,
     val signedIn: Boolean = false,
     val loveSent: Boolean = false,
     /** False until the server has the love. We try again on the next launch. */
@@ -37,8 +39,9 @@ class ProgressStore(private val disk: KeyValue) {
     fun load() = Progress(
         best = decode(disk.read(BEST).orEmpty()),
         muted = flag(MUTED),
+        musicOff = flag(MUSIC_OFF),
         still = flag(STILL),
-        askedToSave = flag(ASKED),
+        storySeen = flag(STORY_SEEN),
         signedIn = flag(SIGNED_IN),
         loveSent = flag(LOVE_SENT),
         loveDelivered = flag(LOVE_DELIVERED),
@@ -48,7 +51,8 @@ class ProgressStore(private val disk: KeyValue) {
         disk.write(BEST, progress.best.entries.joinToString(",") { "${it.key}:${it.value}" })
         disk.write(MUTED, progress.muted.toString())
         disk.write(STILL, progress.still.toString())
-        disk.write(ASKED, progress.askedToSave.toString())
+        disk.write(MUSIC_OFF, progress.musicOff.toString())
+        disk.write(STORY_SEEN, progress.storySeen.toString())
         disk.write(SIGNED_IN, progress.signedIn.toString())
         disk.write(LOVE_SENT, progress.loveSent.toString())
         disk.write(LOVE_DELIVERED, progress.loveDelivered.toString())
@@ -67,7 +71,8 @@ class ProgressStore(private val disk: KeyValue) {
         const val BEST = "best"
         const val MUTED = "muted"
         const val STILL = "still"
-        const val ASKED = "asked_to_save"
+        const val MUSIC_OFF = "music_off"
+        const val STORY_SEEN = "story_seen"
         const val SIGNED_IN = "signed_in"
         const val LOVE_SENT = "love_sent"
         const val LOVE_DELIVERED = "love_delivered"

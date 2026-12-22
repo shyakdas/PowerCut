@@ -20,7 +20,9 @@ Hearts are in the `loves` collection, one document per player. The number of doc
 4. Set `powercut.playGames.projectId` in `gradle.properties` to the project id from step 1.
 5. Add yourself as a tester while it is not published.
 
-Until both parts are set, the "Save progress" buttons stay hidden.
+Until Firebase is added, **debug** builds show the sign-in buttons but a tap only moves on to the next screen and saves nothing online.
+**Release** builds hide them, so real players never see a button that does nothing.
+With Firebase but no Play Games project id, the buttons are hidden in both.
 
 ## Before release
 
@@ -36,6 +38,6 @@ Until both parts are set, the "Save progress" buttons stay hidden.
 ## Not in this version
 
 - iOS has no online saving, love delivery or ads yet. It uses the offline defaults in `Services.kt`.
-- No music, no daily puzzle, and English only.
+- No daily puzzle, and English only.
 - Levels ship inside the app. New ones come with an app update.
 - No "remove ads" purchase, because the only ads are ones the player chooses to watch.

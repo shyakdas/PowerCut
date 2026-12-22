@@ -1,6 +1,7 @@
 package com.shyakdas.powercut.core
 
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -24,6 +25,8 @@ class GameTest {
         val felt = mutableListOf<Effect>()
         override fun buzz(effect: Effect) { felt += effect }
         override suspend fun speak(voice: Voice): Boolean { heard += voice; return true }
+        val tracks = mutableListOf<Track?>()
+        override fun music(track: Track?) { tracks += track }
     }
 
     private class FakeCloud(var online: Map<Int, Int> = emptyMap(), var reachable: Boolean = true) : Cloud {
@@ -64,22 +67,31 @@ class GameTest {
         assertEquals(rooms, state.value.evening.on)
     }
 
-    private fun Game.finishLesson() {
-        tapLessonRoom()
+    private fun Game.playLesson() {
+        tapLessonRoom(Room.FAN)
         lessonNext()
+        tapLessonRoom(Room.TV) // refused, too much at once
+        tapLessonRoom(Room.FAN)
+        tapLessonRoom(Room.TV)
+        lessonNext()
+        assertEquals(Lesson.DONE, state.value.lesson)
         lessonNext()
     }
 
     @Test
     fun aNewPlayerCanFinishTheWholeGame() = runTest {
         val game = game(FakeCloud())
-        game.openPlay()
-        assertEquals(Screen.STORY, game.state.value.screen)
-        game.storyNext()
-        assertEquals(5, game.state.value.storyPage)
+        assertEquals(Screen.STORY, game.state.value.screen, "the first launch starts with the story")
+        assertEquals(Words.MEET_PAGE, game.state.value.storyPage, "the story waits for the player to say hello")
+        Person.entries.forEach(game::meet)
+        assertEquals(Words.story.lastIndex, game.state.value.storyPage)
         game.storyNext()
         assertEquals(Screen.LESSON, game.state.value.screen)
-        game.finishLesson()
+        game.playLesson()
+        assertEquals(Screen.HOME, game.state.value.screen)
+        assertEquals(Sheet.SAVE, game.state.value.sheet, "the demo ends with the offer to save")
+        game.closeSheet()
+        game.openPlay()
         assertEquals(Screen.MAP, game.state.value.screen)
         game.open(2)
         for (n in 2..Levels.count) {
@@ -88,8 +100,7 @@ class GameTest {
             game.playWell()
             assertEquals(3, assertIs<Verdict.Won>(game.state.value.verdict).rating)
             game.nextLevel()
-            assertEquals(if (n == 3) Sheet.SAVE else if (n == 10) Sheet.SOON else null, game.state.value.sheet, "after level $n")
-            if (n == 3) game.closeSheet()
+            assertEquals(if (n == 10) Sheet.SOON else null, game.state.value.sheet, "after level $n")
         }
         assertEquals(30, game.state.value.progress.total)
         assertEquals(30, game().state.value.progress.total, "it is still there after a restart")
@@ -230,17 +241,99 @@ class GameTest {
 
     @Test
     fun soundAndVibrationAreSeparate() = runTest {
+        disk.map["muted"] = "true"
         val game = game()
-        game.toggleSound()
-        game.openPlay()
         game.storyNext()
-        assertEquals(5, game.state.value.storyPage, "the story still plays with captions")
+        assertEquals(Words.story.lastIndex, game.state.value.storyPage, "the story still plays with captions")
         game.finishStory()
-        game.finishLesson()
+        game.playLesson()
         assertEquals(emptyList(), sound.heard)
         assertTrue(sound.felt.isNotEmpty())
         game.toggleVibration()
         assertTrue(game().state.value.progress.run { muted && still })
+    }
+
+    @Test
+    fun theDemoTeachesTheLimit() = runTest {
+        val game = game()
+        game.finishStory()
+        game.lessonNext()
+        assertEquals(Lesson.FAN_ON, game.state.value.lesson, "waiting too early does nothing")
+        game.tapLessonRoom(Room.FAN)
+        game.lessonNext()
+        game.tapLessonRoom(Room.TV)
+        assertEquals(Lesson.FAN_OFF, game.state.value.lesson)
+        assertEquals(setOf(Room.FAN), game.state.value.lesson.on)
+        assertEquals(1, game.state.value.trips)
+        game.tapLessonRoom(Room.TV)
+        assertEquals(2, game.state.value.trips)
+        for (step in Lesson.entries - Lesson.DONE) assertTrue(step.on.load <= Lesson.LIMIT)
+        assertTrue(Lesson.DONE.on.load > Lesson.LIMIT, "only the real power can run both")
+    }
+
+    @Test
+    fun theStoryStartsByItselfOnlyOnce() = runTest {
+        game().finishStory()
+        val later = game()
+        assertEquals(Screen.HOME, later.state.value.screen)
+        later.openPlay()
+        assertEquals(Screen.LESSON, later.state.value.screen, "the demo comes before level 2")
+        assertEquals(Screen.HOME, ready().state.value.screen)
+    }
+
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    @Test
+    fun signInWithNoSetupMovesOnAndSaysSo() = runTest {
+        disk.map["best"] = "1:3"
+        val notConnected = object : Cloud by OfflineCloud {
+            override val canSignIn = true
+            override suspend fun signIn(): SignIn = SignIn.NotConnected
+        }
+        val game = Game(CoroutineScope(UnconfinedTestDispatcher()), ProgressStore(disk), sound, notConnected, pause = { awaitCancellation() })
+        game.openSave()
+        game.signIn()
+        assertNull(game.state.value.sheet)
+        assertEquals(Words.SIGN_IN_LATER, game.state.value.notice)
+        assertFalse(game.state.value.progress.signedIn, "never say it is saved online when it is not")
+    }
+
+    @Test
+    fun musicFollowsTheGame() = runTest {
+        val game = ready()
+        game.open(3)
+        game.start()
+        game.quiet()
+        game.resume()
+        game.toggleMusic()
+        assertEquals(listOf(Track.HOME, Track.PLAY, null, Track.PLAY, null), sound.tracks)
+        assertTrue(game().state.value.progress.musicOff)
+    }
+
+    @Test
+    fun theMusicStopsWhenTheCityGoesDark() = runTest {
+        val game = game()
+        game.storyNext()
+        assertEquals(listOf<Track?>(Track.HOME, Track.DARK), sound.tracks)
+    }
+
+    @Test
+    fun sayingHelloTwiceDoesNotSkipAnyone() = runTest {
+        val game = game()
+        repeat(6) { game.meet(Person.DADI) }
+        assertEquals(listOf(Person.DADI), game.state.value.met)
+        assertEquals(Words.MEET_PAGE, game.state.value.storyPage)
+    }
+
+    @Test
+    fun everyLevelHasAStoryBeat() {
+        assertEquals(Levels.count, Words.beats.size)
+        assertEquals(Lesson.entries.toSet(), Words.lesson.keys)
+        for (level in Levels.all) {
+            val home = level.rooms.map { it.person }
+            val beat = Words.beats[level.number - 1]
+            assertTrue(beat.before.first in home && beat.after.first in home, "level ${level.number}: only people in the level can talk")
+        }
+        for (lines in listOf(Words.hello, Words.ask, Words.thanks)) assertEquals(Person.entries.toSet(), lines.keys)
     }
 
     @Test

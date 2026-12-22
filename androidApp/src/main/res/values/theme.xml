@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="night">#181818</color>
+    <color name="night">#17122B</color>
     <style name="Theme.PowerCut" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/night</item>
     </style>

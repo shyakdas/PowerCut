@@ -23,11 +23,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -40,38 +42,69 @@ import androidx.compose.ui.unit.dp
 import com.shyakdas.powercut.core.Game
 import com.shyakdas.powercut.core.GameState
 import com.shyakdas.powercut.core.Levels
+import com.shyakdas.powercut.core.Person
 import com.shyakdas.powercut.core.Rules
 import com.shyakdas.powercut.core.Screen
+import com.shyakdas.powercut.core.Words
 import com.shyakdas.powercut.core.clock
 
+private val HomePanel = 164.dp
+
+/** The family in the dark. Tap a window and the inverter runs that room, so the menu already plays like the game. */
 @Composable
 fun HomeScreen(state: GameState, game: Game) {
-    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
-        Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 8.dp)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Column {
-                    Label("Power", 72, 64, weight = FontWeight.Bold)
-                    Label("Cut", 72, 64, weight = FontWeight.Bold, color = Colors.Lamp)
+    val next = state.progress.next
+    val turn by rememberSteps(4200)
+    var helped by remember { mutableStateOf(Person.DADI) }
+    var helpedAt by remember { mutableStateOf(-1) }
+    Box(Modifier.fillMaxSize()) {
+        City(Power.OUT, { Mood.OK }, Modifier.fillMaxSize().padding(bottom = HomePanel), lit = setOf(helped), share = (next - 1f) / Levels.count)
+        InTheHouse(HomePanel) {
+            for (window in homeWindows) {
+                TapWindow(window, "Give power to ${window.who.displayName}") {
+                    game.cheer()
+                    helped = window.who
+                    helpedAt = turn
                 }
-                IconButton("Sound and settings", game::openPause) { SettingsIcon(24.dp) }
             }
-            Label("One inverter. Five people.\nKeep them happy till the light is back.", 18, 26, Modifier.padding(top = 8.dp))
+            if (helpedAt == turn) {
+                Bubble(windowOf(helped), Words.thanks.getValue(helped))
+            } else {
+                val waiting = Person.entries - helped
+                val who = waiting[turn % waiting.size]
+                Bubble(windowOf(who), Words.ask.getValue(who))
+            }
         }
-        Column {
-            House(Power.OUT, Mood.OK)
-            Column(
-                Modifier.fillMaxWidth().floodDown(Colors.Night).padding(start = 24.dp, end = 24.dp, top = 14.dp, bottom = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                TextButton("Play", game::openPlay, Modifier.fillMaxWidth(), size = 22)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (state.canSignIn) {
-                        TextButton("Save progress", game::openSave, Modifier.weight(1f), Looks.Quiet, 48.dp, 16)
-                    } else {
-                        TextButton("Hear the story", game::openStory, Modifier.weight(1f), Looks.Quiet, 48.dp, 16)
+        Row(
+            Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Column {
+                Title()
+                Label("Tap a window to help", 17, 24, weight = FontWeight.SemiBold, color = Colors.Soft)
+            }
+            IconButton("Sound and settings", game::openPause) { SettingsIcon(24.dp) }
+        }
+        Column(
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(HomePanel).floodDown(Colors.Night)
+                .padding(start = 24.dp, end = 24.dp, top = 16.dp, bottom = 8.dp),
+            verticalArrangement = Arrangement.SpaceBetween,
+        ) {
+            ChunkyButton(game::openPlay, Modifier.fillMaxWidth().beat(), height = 66.dp, lip = 6.dp, shines = true) {
+                PlayIcon(26.dp, Colors.Night)
+                Spacer(Modifier.width(10.dp))
+                Label("Play", 26, 34, weight = FontWeight.Bold, color = Colors.Night)
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton("Story", game::openStory, Modifier.weight(1f), Looks.Quiet, 48.dp, 17)
+                if (state.canSignIn && !state.progress.signedIn) {
+                    ChunkyButton(game::openSave, Modifier.weight(1f), Looks.Quiet, 48.dp) {
+                        GameIcon(24.dp, Colors.Chalk)
+                        Spacer(Modifier.width(8.dp))
+                        Label("Sign in", 17, 24, weight = FontWeight.Bold)
                     }
-                    TextButton("Send love", game::openSoon, Modifier.weight(1f), Looks.Quiet, 48.dp, 16)
                 }
+                ChunkyButton(game::openSoon, Modifier.width(64.dp), Looks.Quiet, 48.dp, description = "Send love") { Heart(24.dp) }
             }
         }
     }
@@ -82,6 +115,7 @@ fun HomeScreen(state: GameState, game: Game) {
 fun MapScreen(state: GameState, game: Game) {
     val progress = state.progress
     BoxWithConstraints(Modifier.fillMaxSize()) {
+        City(Power.OUT, { Mood.OK }, Modifier.fillMaxSize(), zoom = 0.8f, share = (progress.next - 1f) / Levels.count, home = false)
         val bottom = maxHeight.value - 142f
         val step = (bottom - 210f) / (Levels.count - 1)
         val stops = List(Levels.count) { Offset(if (it % 2 == 0) 110f else 280f, bottom - it * step) }
@@ -157,17 +191,30 @@ private fun LevelStop(level: Int, state: GameState, game: Game, modifier: Modifi
             Modifier
                 .size(56.dp)
                 .beat(next)
-                .background(if (next) Colors.Lamp else if (rating != null) Colors.Stone else Color(0xFF1F1F1F), shape)
+                .background(if (next) Colors.Lamp else if (rating != null) Colors.Stone else Colors.Night, shape)
                 .border(3.dp, if (open) Colors.Lamp else Colors.Dust, shape)
                 .clickable(enabled = open, role = Role.Button) { game.open(level) }
                 .semantics(mergeDescendants = true) { contentDescription = spoken },
             contentAlignment = Alignment.Center,
         ) {
-            Label("$level", 20, 28, weight = FontWeight.Bold, color = if (next) Colors.Night else if (open) Colors.Chalk else Color(0xFFB5B5B0))
+            Label("$level", 20, 28, weight = FontWeight.Bold, color = if (next) Colors.Night else if (open) Colors.Chalk else Colors.Ash)
         }
         if (rating != null) {
             Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) { for (bulb in 1..3) Bulb(bulb <= rating, 18.dp) }
         }
+    }
+}
+
+/** Someone from the family, saying something. */
+@Composable
+fun Speaker(line: Pair<Person, String>, modifier: Modifier = Modifier, mood: Mood = Mood.OK) = Row(
+    modifier.fillMaxWidth(),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(12.dp),
+) {
+    Face(line.first, mood, 84.dp, Modifier.pop())
+    Box(Modifier.weight(1f).appear(250).background(Colors.Chalk, RoundedCornerShape(18.dp)).padding(horizontal = 18.dp, vertical = 12.dp)) {
+        Label(line.second, 19, 25, weight = FontWeight.Bold, color = Colors.Night)
     }
 }
 
@@ -179,15 +226,15 @@ fun BriefScreen(state: GameState, game: Game) {
         BackButton(game::openMap)
         Label("Level ${level.number}", 16, 24, Modifier.padding(top = 12.dp), color = Colors.Soft)
         Label(level.title, 36, 40, weight = FontWeight.Bold)
-        Label(level.tip, 18, 28, Modifier.padding(top = 8.dp))
+        Speaker(Words.beats[level.number - 1].before, Modifier.padding(top = 12.dp))
         Column(Modifier.fillMaxWidth().weight(1f).padding(vertical = 12.dp), verticalArrangement = Arrangement.SpaceEvenly) {
             level.rooms.forEachIndexed { i, room ->
                 Row(
-                    Modifier.fillMaxWidth().rise(delay = i * 80L),
+                    Modifier.fillMaxWidth().rise(delay = 400 + i * 90L),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
-                    Face(room.person, Mood.OK, 60.dp)
+                    Gadget(room, true, 48.dp, lamp = true)
                     Column(Modifier.weight(1f)) {
                         Label(room.want, 18, 26, weight = FontWeight.SemiBold)
                         Label(Rules.needText(level, room), 16, 24, color = Colors.Soft)
@@ -203,7 +250,7 @@ fun BriefScreen(state: GameState, game: Game) {
             Label("Run up to ${level.limit} at once", 16, 24)
             Label("Battery holds ${level.battery}", 16, 24)
         }
-        TextButton("Start, light back at ${clock(level.turns)}", game::start, Modifier.fillMaxWidth())
+        TextButton("Start, light back at ${clock(level.turns)}", game::start, Modifier.fillMaxWidth(), shines = true)
     }
 }
 
@@ -217,14 +264,16 @@ fun PauseScreen(state: GameState, game: Game) {
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Label(if (playing) "Paused" else "Settings", 36, 40, Modifier.padding(top = 12.dp, bottom = 16.dp), FontWeight.Bold)
-            SwitchRow("Sound", !progress.muted, game::toggleSound)
+            SwitchRow("Music", !progress.musicOff, game::toggleMusic)
+            SwitchRow("Voice and sounds", !progress.muted, game::toggleSound)
             SwitchRow("Vibration", !progress.still, game::toggleVibration)
             if (progress.signedIn) {
                 LinkRow("Save with Play Games", "Saved", game::openSave)
             } else if (state.canSignIn) {
                 LinkRow("Save with Play Games", "Sign in", game::openSave)
             }
-            LinkRow("How to play", "Watch story", game::openStory)
+            LinkRow("The story", "Watch", game::openStory)
+            LinkRow("How to play", "Try the demo", game::openLesson)
             if (playing) LinkRow("Leave this level", "All levels", game::openMap)
         }
         TextButton(if (playing) "Keep playing" else "Done", game::closeSheet, Modifier.fillMaxWidth())
@@ -262,12 +311,13 @@ private fun LinkRow(name: String, action: String, onClick: () -> Unit) {
 @Composable
 fun SaveScreen(state: GameState, game: Game) {
     val saved = state.progress.signedIn
+    City(Power.OUT, { Mood.OK }, Modifier.fillMaxSize(), zoom = 0.7f, home = false)
     Column(
         Modifier.fillMaxSize().padding(start = 24.dp, end = 24.dp, top = 64.dp, bottom = 12.dp),
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            repeat(3) { Bulb(true, 104.dp, Modifier.pop(delay = 130L * it, length = 500f)) }
+            repeat(3) { Bulb(true, 104.dp, Modifier.appear(200L + 220 * it)) }
         }
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Label(if (saved) "Your levels are safe" else "Don’t lose your bulbs", 48, 48, weight = FontWeight.Bold)
@@ -275,7 +325,7 @@ fun SaveScreen(state: GameState, game: Game) {
                 if (saved) {
                     "New phone? Sign in with Play Games there, and every level comes back."
                 } else {
-                    "Sign in with Google Play Games. Your levels come back even if you change your phone."
+                    "Sign in, and every level comes back even if you change your phone."
                 },
                 20,
                 28,
@@ -289,13 +339,12 @@ fun SaveScreen(state: GameState, game: Game) {
                 TextButton("Keep playing", game::closeSheet, Modifier.fillMaxWidth())
             } else {
                 Label("You can always play without signing in.", 16, 24, Modifier.padding(bottom = 8.dp), color = Colors.Soft)
-                TextButton(
-                    if (state.busy) "Signing in" else "Sign in with Play Games",
-                    game::signIn,
-                    Modifier.fillMaxWidth(),
-                    if (state.busy) Looks.Waiting else Looks.Main,
-                    enabled = !state.busy,
-                )
+                val look = if (state.busy) Looks.Waiting else Looks.Main
+                ChunkyButton(game::signIn, Modifier.fillMaxWidth(), look, 60.dp, enabled = !state.busy, shines = !state.busy) {
+                    GameIcon(28.dp, look.text)
+                    Spacer(Modifier.width(10.dp))
+                    Label(if (state.busy) "Signing in" else "Sign in with Google Play", 19, 26, weight = FontWeight.Bold, color = look.text, maxLines = 1)
+                }
                 TextButton("Not now", game::closeSheet, Modifier.fillMaxWidth(), Looks.Quiet, enabled = !state.busy)
             }
         }
@@ -306,10 +355,10 @@ fun SaveScreen(state: GameState, game: Game) {
 fun SoonScreen(state: GameState, game: Game) {
     val sent = state.progress.loveSent
     Box(Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-            House(Power.EVENING, Mood.HAPPY, scale = 0.86f)
+        City(Power.EVENING, { Mood.HAPPY }, Modifier.fillMaxSize().padding(bottom = 362.dp), zoom = 0.86f)
+        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(362.dp).floodDown(Colors.Night)) {
             Column(
-                Modifier.fillMaxWidth().weight(1f).padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = 12.dp),
+                Modifier.fillMaxSize().padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = 12.dp),
                 verticalArrangement = Arrangement.SpaceBetween,
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
